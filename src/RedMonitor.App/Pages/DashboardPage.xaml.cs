@@ -1,7 +1,11 @@
-using Microsoft.UI;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Net;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using RedMonitor.App.Controls;
+using RedMonitor.App.Helpers;
 using RedMonitor.Core.Ipc;
 using RedMonitor.Core.Models;
 using RedMonitor.Core.Services;
@@ -15,12 +19,18 @@ public sealed partial class DashboardPage : Page
     private static readonly SolidColorBrush OfflineBrush = new(Color.FromArgb(255, 239, 68, 68));
 
     private readonly DispatcherTimer _pollTimer;
-    private TimeSpan _selectedWindow = TimeSpan.FromSeconds(60);
+    private readonly ObservableCollection<TopAppItem> _topApps = [];
+    private readonly ObservableCollection<AdapterPanelItem> _adapters = [];
+    private TimeSpan _selectedWindow = TimeSpan.FromMinutes(5);
+    private string _viewMode = "graph";
     private bool _updatingAdapters;
+    private int _pollTick;
 
     public DashboardPage()
     {
         InitializeComponent();
+        TopAppsListView.ItemsSource = _topApps;
+        AdaptersListView.ItemsSource = _adapters;
 
         _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _pollTimer.Tick += PollTimer_Tick;
@@ -33,6 +43,8 @@ public sealed partial class DashboardPage : Page
     {
         App.Session.TelemetryUpdated += Session_TelemetryUpdated;
         await App.Session.PollOnceAsync();
+        await RefreshRecentAlertsAsync();
+        await RefreshBreakdownAndMapAsync();
         _pollTimer.Start();
     }
 
@@ -45,6 +57,16 @@ public sealed partial class DashboardPage : Page
     private async void PollTimer_Tick(object? sender, object e)
     {
         await App.Session.PollOnceAsync();
+        _pollTick++;
+        if (_pollTick % 3 == 0 && _viewMode != "graph")
+        {
+            await RefreshBreakdownAndMapAsync();
+        }
+
+        if (_pollTick % 5 == 0)
+        {
+            await RefreshRecentAlertsAsync();
+        }
     }
 
     private void Session_TelemetryUpdated(object? sender, EventArgs e)
@@ -58,18 +80,27 @@ public sealed partial class DashboardPage : Page
         {
             StatusDot.Background = OfflineBrush;
             ServiceStatusText.Text = "Service Offline";
+            ServiceMetricsText.Text = string.Empty;
             ServiceOfflineBar.IsOpen = true;
             return;
         }
 
         LiveSnapshotDto snap = App.Session.LatestSnapshot;
+        ServiceStatusDto? status = App.Session.LatestStatus;
         StatusDot.Background = OnlineBrush;
         ServiceOfflineBar.IsOpen = false;
         ServiceStatusText.Text = snap.IsEtwActive
             ? "Connected · ETW + IP Helper Active"
             : "Connected · IP Helper Active (ETW requires elevated service)";
 
+        if (status is not null)
+        {
+            TimeSpan uptime = status.TimestampUtc - status.StartedAtUtc;
+            ServiceMetricsText.Text = $"· Uptime: {FormatUptime(uptime)} · Lost ETW: {status.EtwLostEvents}";
+        }
+
         UpdateAdapterList(snap.Adapters);
+        UpdateSelectedAdapterDetail(snap.Adapters);
 
         (double downBps, double upBps) = App.Session.GetSelectedSpeeds(snap);
         DownloadSpeedText.Text = ByteFormatter.FormatSpeed(downBps);
@@ -79,29 +110,135 @@ public sealed partial class DashboardPage : Page
         ulong monthTotal = snap.UsageTotals.MonthInboundBytes + snap.UsageTotals.MonthOutboundBytes;
 
         TodayUsageText.Text = ByteFormatter.FormatBytes(todayTotal);
-        MonthUsageText.Text = ByteFormatter.FormatBytes(monthTotal);
-        TotalDownText.Text = ByteFormatter.FormatBytes(snap.UsageTotals.TotalInboundBytes);
-        TotalUpText.Text = ByteFormatter.FormatBytes(snap.UsageTotals.TotalOutboundBytes);
-        ActiveConnectionsText.Text = snap.ActiveConnections.ToString(System.Globalization.CultureInfo.CurrentCulture);
-        ActiveAppsText.Text = snap.ActiveApplications.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        TodayBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayOutboundBytes)}";
 
+        MonthUsageText.Text = ByteFormatter.FormatBytes(monthTotal);
+        MonthBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthOutboundBytes)}";
+
+        int upNicCount = snap.Adapters.Count(a => a.Adapter.Status == AdapterOperationalStatus.Up && a.Adapter.Kind != AdapterKind.Loopback);
+        ActiveConnectionsText.Text = $"{snap.ActiveConnections.ToString(CultureInfo.CurrentCulture)} conns";
+        ActiveAppsDetailText.Text = $"{snap.ActiveApplications} active apps · {upNicCount} NICs up";
+
+        IReadOnlyList<GraphDataPoint> points = await LoadWindowPointsAsync(snap);
+        TrafficGraph.SetData(points);
+        UpdateGraphAndPeakMetrics(points, snap.UsageTotals);
+
+        UpdateTopAppsPanel(snap);
+        UpdateAdaptersPanel(snap.Adapters);
+    }
+
+    private async Task<IReadOnlyList<GraphDataPoint>> LoadWindowPointsAsync(LiveSnapshotDto snap)
+    {
         if (_selectedWindow <= TimeSpan.FromHours(1))
         {
-            TrafficGraph.SetData(App.Session.GraphBuffer.GetWindow(_selectedWindow, snap.TimestampUtc));
+            return App.Session.GraphBuffer.GetWindow(_selectedWindow, snap.TimestampUtc);
         }
-        else
+
+        IReadOnlyList<AdapterTrafficBucket> buckets = await App.Session.QueryHistoryAsync(_selectedWindow, App.Session.SelectedAdapterLuid);
+        return buckets
+            .GroupBy(b => b.BucketStartUtc)
+            .OrderBy(g => g.Key)
+            .Select(g => new GraphDataPoint(
+                g.Key,
+                g.Sum(x => (double)x.InboundBytes) / 60.0,
+                g.Sum(x => (double)x.OutboundBytes) / 60.0))
+            .ToList();
+    }
+
+    private void UpdateGraphAndPeakMetrics(IReadOnlyList<GraphDataPoint> points, UsageTotals totals)
+    {
+        double peakDown = 0;
+        double peakUp = 0;
+        double sumDown = 0;
+        double sumUp = 0;
+
+        foreach (GraphDataPoint pt in points)
         {
-            IReadOnlyList<AdapterTrafficBucket> buckets = await App.Session.QueryHistoryAsync(_selectedWindow, App.Session.SelectedAdapterLuid);
-            List<GraphDataPoint> historicalPoints = buckets
-                .GroupBy(b => b.BucketStartUtc)
-                .OrderBy(g => g.Key)
-                .Select(g => new GraphDataPoint(
-                    g.Key,
-                    g.Sum(x => (double)x.InboundBytes) / 60.0,
-                    g.Sum(x => (double)x.OutboundBytes) / 60.0))
-                .ToList();
-            TrafficGraph.SetData(historicalPoints);
+            peakDown = Math.Max(peakDown, pt.DownloadBytesPerSecond);
+            peakUp = Math.Max(peakUp, pt.UploadBytesPerSecond);
+            sumDown += pt.DownloadBytesPerSecond;
+            sumUp += pt.UploadBytesPerSecond;
         }
+
+        double avgDown = points.Count > 0 ? sumDown / points.Count : 0;
+        double avgUp = points.Count > 0 ? sumUp / points.Count : 0;
+
+        PeakDownText.Text = $"Peak: {ByteFormatter.FormatSpeed(peakDown)} · Total: {ByteFormatter.FormatBytes(totals.TotalInboundBytes)}";
+        PeakUpText.Text = $"Peak: {ByteFormatter.FormatSpeed(peakUp)} · Total: {ByteFormatter.FormatBytes(totals.TotalOutboundBytes)}";
+        GraphSummaryText.Text = $"Avg ↓ {ByteFormatter.FormatSpeed(avgDown)} · Avg ↑ {ByteFormatter.FormatSpeed(avgUp)} · {points.Count} pts";
+    }
+
+    private void UpdateTopAppsPanel(LiveSnapshotDto snap)
+    {
+        EtwModeHintText.Text = snap.IsEtwActive ? "ETW Live Attribution" : "ETW Inactive (Run service elevated)";
+
+        if (snap.TopProcesses.Count == 0)
+        {
+            _topApps.Clear();
+            NoTopAppsText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        NoTopAppsText.Visibility = Visibility.Collapsed;
+        List<ProcessRateDto> top = snap.TopProcesses.Take(8).ToList();
+        double maxTotal = Math.Max(1.0, top.Max(p => p.DownloadBytesPerSecond + p.UploadBytesPerSecond));
+
+        ObservableCollectionSync.SyncByKey(
+            _topApps,
+            top,
+            item => (item.ProcessId, item.ProcessName),
+            dto => (dto.ProcessId, dto.ProcessName),
+            (item, dto) => item.Update(dto, maxTotal),
+            dto => new TopAppItem(dto, maxTotal));
+    }
+
+    private void UpdateAdaptersPanel(IReadOnlyList<AdapterRateDto> adapters)
+    {
+        List<AdapterRateDto> active = adapters
+            .Where(a => a.Adapter.Status == AdapterOperationalStatus.Up && a.Adapter.Kind != AdapterKind.Loopback)
+            .OrderBy(a => a.Adapter.IsVirtual)
+            .ThenByDescending(a => a.DownloadBytesPerSecond + a.UploadBytesPerSecond)
+            .ToList();
+
+        ObservableCollectionSync.SyncByKey(
+            _adapters,
+            active,
+            item => item.InterfaceLuid,
+            dto => dto.Adapter.InterfaceLuid,
+            (item, dto) => item.Update(dto),
+            dto => new AdapterPanelItem(dto));
+    }
+
+    private async Task RefreshRecentAlertsAsync()
+    {
+        IReadOnlyList<AlertRecord> alerts = await App.Session.QueryAlertsAsync();
+        if (alerts.Count == 0)
+        {
+            RecentAlertsListView.ItemsSource = Array.Empty<RecentAlertItem>();
+            NoAlertsText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        NoAlertsText.Visibility = Visibility.Collapsed;
+        RecentAlertsListView.ItemsSource = alerts
+            .Take(4)
+            .Select(a => new RecentAlertItem(a))
+            .ToList();
+    }
+
+    private void UpdateSelectedAdapterDetail(IReadOnlyList<AdapterRateDto> adapters)
+    {
+        if (App.Session.SelectedAdapterLuid is null)
+        {
+            int physicalUp = adapters.Count(a => !a.Adapter.IsVirtual && a.Adapter.Status == AdapterOperationalStatus.Up);
+            SelectedAdapterDetailText.Text = $"Scope: All Physical Adapters ({physicalUp} active)";
+            return;
+        }
+
+        AdapterRateDto? match = adapters.FirstOrDefault(a => a.Adapter.InterfaceLuid == App.Session.SelectedAdapterLuid.Value);
+        SelectedAdapterDetailText.Text = match is not null
+            ? $"Adapter: {match.Adapter.Description} · {match.Adapter.Kind} · Status: {match.Adapter.Status} · Index #{match.Adapter.InterfaceIndex}"
+            : "Adapter not found";
     }
 
     private void UpdateAdapterList(IReadOnlyList<AdapterRateDto> adapters)
@@ -144,7 +281,7 @@ public sealed partial class DashboardPage : Page
 
     private void AdapterComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingAdapters)
+        if (!IsLoaded || _updatingAdapters)
         {
             return;
         }
@@ -158,6 +295,11 @@ public sealed partial class DashboardPage : Page
 
     private async void WindowComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
         if (WindowComboBox.SelectedItem is ComboBoxItem item &&
             item.Tag is string secondsStr &&
             int.TryParse(secondsStr, out int seconds))
@@ -190,5 +332,200 @@ public sealed partial class DashboardPage : Page
     private async void ReconnectButton_Click(object sender, RoutedEventArgs e)
     {
         await App.Session.PollOnceAsync();
+        await RefreshRecentAlertsAsync();
+        await RefreshBreakdownAndMapAsync();
+    }
+
+    private async void ViewModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || TrafficGraph is null || BreakdownViewPanel is null || WorldMap is null)
+        {
+            return;
+        }
+
+        string tag = (ViewModeButtons.SelectedItem as RadioButton)?.Tag as string ?? "graph";
+        _viewMode = tag;
+
+        TrafficGraph.Visibility = tag == "graph" ? Visibility.Visible : Visibility.Collapsed;
+        BreakdownViewPanel.Visibility = tag == "breakdown" ? Visibility.Visible : Visibility.Collapsed;
+        WorldMap.Visibility = tag == "map" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (tag != "graph")
+        {
+            await RefreshBreakdownAndMapAsync();
+        }
+    }
+
+    private async Task RefreshBreakdownAndMapAsync()
+    {
+        IReadOnlyList<ConnectionViewDto> connections = await App.Session.QueryConnectionsAsync();
+        LiveSnapshotDto? snap = App.Session.LatestSnapshot;
+
+        // Apps column (prefer live ETW rates, fallback to connection counts)
+        if (snap is not null && snap.TopProcesses.Count > 0)
+        {
+            BreakdownAppsList.ItemsSource = snap.TopProcesses
+                .Take(12)
+                .Select(p => new BreakdownItem(p.ProcessName, ByteFormatter.FormatSpeed(p.DownloadBytesPerSecond + p.UploadBytesPerSecond)))
+                .ToList();
+        }
+        else
+        {
+            BreakdownAppsList.ItemsSource = connections
+                .GroupBy(c => c.ProcessName)
+                .OrderByDescending(g => g.Count())
+                .Take(12)
+                .Select(g => new BreakdownItem(g.Key, $"{g.Count()} conns"))
+                .ToList();
+        }
+
+        // Hosts column
+        BreakdownHostsList.ItemsSource = connections
+            .Where(c => c.RemotePort > 0 && c.RemoteAddress != "0.0.0.0" && c.RemoteAddress != "::")
+            .GroupBy(c => string.IsNullOrWhiteSpace(c.Hostname) ? c.RemoteAddress : c.Hostname!)
+            .OrderByDescending(g => g.Count())
+            .Take(12)
+            .Select(g => new BreakdownItem(g.Key, $"{g.Count()}"))
+            .ToList();
+
+        // Traffic Type column
+        BreakdownTypesList.ItemsSource = connections
+            .GroupBy(c => TrafficTypeClassifier.Classify(c.Protocol, c.RemotePort, c.LocalPort))
+            .OrderByDescending(g => g.Count())
+            .Take(12)
+            .Select(g => new BreakdownItem(g.Key, $"{g.Count()}"))
+            .ToList();
+
+        // Countries + WAN/LAN + World Map pins
+        int wanCount = 0;
+        int lanCount = 0;
+        Dictionary<string, int> countryCounts = [];
+        Dictionary<string, (double Lat, double Lon, int Count)> pinBuckets = [];
+
+        foreach (ConnectionViewDto conn in connections)
+        {
+            if (!IPAddress.TryParse(conn.RemoteAddress, out IPAddress? ip) ||
+                ip.Equals(IPAddress.Any) ||
+                ip.Equals(IPAddress.IPv6Any) ||
+                IPAddress.IsLoopback(ip))
+            {
+                continue;
+            }
+
+            if (IpAddressClassifier.IsPrivateOrLocal(ip))
+            {
+                lanCount++;
+                countryCounts["Local Network"] = countryCounts.GetValueOrDefault("Local Network") + 1;
+                continue;
+            }
+
+            wanCount++;
+            GeoLocationInfo? geo = App.Session.GeoIpCache.GetOrSchedule(ip, App.Session.GeoIpEnabled);
+            string countryName = geo?.Country ?? (App.Session.GeoIpEnabled ? "Resolving..." : "Public IP (GeoIP Off)");
+            countryCounts[countryName] = countryCounts.GetValueOrDefault(countryName) + 1;
+
+            if (geo is not null && (geo.Latitude != 0 || geo.Longitude != 0))
+            {
+                pinBuckets.TryGetValue(geo.Country, out (double Lat, double Lon, int Count) existing);
+                pinBuckets[geo.Country] = (geo.Latitude, geo.Longitude, existing.Count + 1);
+            }
+        }
+
+        WanLanSummaryText.Text = $"WAN remote connections: {wanCount} · LAN connections: {lanCount}";
+        BreakdownCountriesList.ItemsSource = countryCounts
+            .OrderByDescending(kvp => kvp.Value)
+            .Take(12)
+            .Select(kvp => new BreakdownItem(kvp.Key, $"{kvp.Value}"))
+            .ToList();
+
+        List<MapEndpointPin> pins = pinBuckets
+            .Select(kvp => new MapEndpointPin(kvp.Key, kvp.Value.Lat, kvp.Value.Lon, kvp.Value.Count))
+            .ToList();
+        WorldMap.SetData(pins, App.Session.GeoIpEnabled);
+    }
+
+    private sealed record BreakdownItem(string Label, string Value);
+
+    private static string FormatUptime(TimeSpan uptime)
+    {
+        if (uptime.TotalDays >= 1)
+        {
+            return $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m";
+        }
+
+        return uptime.TotalHours >= 1
+            ? $"{uptime.Hours}h {uptime.Minutes}m {uptime.Seconds}s"
+            : $"{uptime.Minutes}m {uptime.Seconds}s";
+    }
+
+    private sealed class TopAppItem : ObservableObject
+    {
+        private string _nameDisplay = string.Empty;
+        private string _downDisplay = string.Empty;
+        private string _upDisplay = string.Empty;
+        private double _relativePercent;
+
+        public int ProcessId { get; }
+        public string ProcessName { get; }
+        public string NameDisplay { get => _nameDisplay; private set => SetField(ref _nameDisplay, value); }
+        public string DownDisplay { get => _downDisplay; private set => SetField(ref _downDisplay, value); }
+        public string UpDisplay { get => _upDisplay; private set => SetField(ref _upDisplay, value); }
+        public double RelativePercent { get => _relativePercent; private set => SetField(ref _relativePercent, value); }
+
+        public TopAppItem(ProcessRateDto dto, double maxTotal)
+        {
+            ProcessId = dto.ProcessId;
+            ProcessName = dto.ProcessName;
+            Update(dto, maxTotal);
+        }
+
+        public void Update(ProcessRateDto dto, double maxTotal)
+        {
+            string est = dto.IncludesEstimated ? " [est]" : string.Empty;
+            NameDisplay = $"{dto.ProcessName} ({dto.ProcessId}){est}";
+            DownDisplay = $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
+            UpDisplay = $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
+            RelativePercent = Math.Clamp(((dto.DownloadBytesPerSecond + dto.UploadBytesPerSecond) / maxTotal) * 100.0, 2.0, 100.0);
+        }
+    }
+
+    private sealed class AdapterPanelItem : ObservableObject
+    {
+        private string _name = string.Empty;
+        private string _subtitle = string.Empty;
+        private string _downDisplay = string.Empty;
+        private string _upDisplay = string.Empty;
+
+        public ulong InterfaceLuid { get; }
+        public string Name { get => _name; private set => SetField(ref _name, value); }
+        public string Subtitle { get => _subtitle; private set => SetField(ref _subtitle, value); }
+        public string DownDisplay { get => _downDisplay; private set => SetField(ref _downDisplay, value); }
+        public string UpDisplay { get => _upDisplay; private set => SetField(ref _upDisplay, value); }
+
+        public AdapterPanelItem(AdapterRateDto dto)
+        {
+            InterfaceLuid = dto.Adapter.InterfaceLuid;
+            Update(dto);
+        }
+
+        public void Update(AdapterRateDto dto)
+        {
+            Name = dto.Adapter.Name;
+            Subtitle = $"{dto.Adapter.Kind} · {(dto.Adapter.IsVirtual ? "Virtual" : "Physical")}";
+            DownDisplay = $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
+            UpDisplay = $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
+        }
+    }
+
+    private sealed class RecentAlertItem
+    {
+        public string Title { get; }
+        public string Detail { get; }
+
+        public RecentAlertItem(AlertRecord alert)
+        {
+            Title = alert.Title;
+            Detail = $"{alert.CreatedUtc.ToLocalTime():g} · {alert.Message}";
+        }
     }
 }

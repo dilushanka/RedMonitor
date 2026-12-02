@@ -16,18 +16,21 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0" Spacing="2">
+        <StackPanel Grid.Column="0" Spacing="4">
           <TextBlock Text="Network Dashboard" Style="{ThemeResource TitleTextBlockStyle}" />
+          <TextBlock x:Name="ServiceStatusText" Text="Connecting to RedMonitor Service..." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Border x:Name="StatusDot" Width="8" Height="8" CornerRadius="4" Background="#EF4444" VerticalAlignment="Center" />
-            <TextBlock x:Name="ServiceStatusText" Text="Connecting to RedMonitor Service..." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="ServiceMetricsText" Text="" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
+          <TextBlock x:Name="SelectedAdapterDetailText" Text="Scope: All Physical Adapters" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
         <ComboBox
             x:Name="AdapterComboBox"
             Grid.Column="1"
-            MinWidth="240"
+            MinWidth="210"
+            MaxWidth="260"
             VerticalAlignment="Center"
             SelectionChanged="AdapterComboBox_SelectionChanged" />
 
@@ -45,106 +48,275 @@
           IsOpen="False"
           Severity="Warning"
           Title="RedMonitor Service is not running"
-          Message="Start RedMonitor.Service to collect live background traffic and persisted statistics." />
+          Message="Start RedMonitorService to collect live background traffic and persisted statistics." />
 
       <!-- Primary KPI Row -->
-      <Grid ColumnSpacing="12">
+      <Grid ColumnSpacing="10">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="12">
           <StackPanel Spacing="4">
-            <TextBlock Text="Download Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="DownloadSpeedText" Text="0 B/s" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorDownloadBrush}" />
+            <TextBlock Text="Download Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="DownloadSpeedText" Text="0 B/s" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorDownloadBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="PeakDownText" Text="Peak: 0 B/s" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
 
-        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="12">
           <StackPanel Spacing="4">
-            <TextBlock Text="Upload Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="UploadSpeedText" Text="0 B/s" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorUploadBrush}" />
+            <TextBlock Text="Upload Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="UploadSpeedText" Text="0 B/s" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorUploadBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="PeakUpText" Text="Peak: 0 B/s" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
 
-        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="12">
           <StackPanel Spacing="4">
-            <TextBlock Text="Consumed Today" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="TodayUsageText" Text="0 B" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="Consumed Today" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="TodayUsageText" Text="0 B" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="TodayBreakdownText" Text="↓ 0 B · ↑ 0 B" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
 
-        <Border Grid.Column="3" Style="{StaticResource CardBorderStyle}">
+        <Border Grid.Column="3" Style="{StaticResource CardBorderStyle}" Padding="12">
           <StackPanel Spacing="4">
-            <TextBlock Text="Consumed This Month" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="MonthUsageText" Text="0 B" FontSize="24" FontWeight="SemiBold" />
-          </StackPanel>
-        </Border>
-      </Grid>
-
-      <!-- Secondary KPI Row -->
-      <Grid ColumnSpacing="12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-          <StackPanel Spacing="4">
-            <TextBlock Text="Total Downloaded" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="TotalDownText" Text="0 B" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="This Month" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="MonthUsageText" Text="0 B" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="MonthBreakdownText" Text="↓ 0 B · ↑ 0 B" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
 
-        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+        <Border Grid.Column="4" Style="{StaticResource CardBorderStyle}" Padding="12">
           <StackPanel Spacing="4">
-            <TextBlock Text="Total Uploaded" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="TotalUpText" Text="0 B" FontSize="18" FontWeight="SemiBold" />
-          </StackPanel>
-        </Border>
-
-        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-          <StackPanel Spacing="4">
-            <TextBlock Text="Active Connections" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="ActiveConnectionsText" Text="0" FontSize="18" FontWeight="SemiBold" />
-          </StackPanel>
-        </Border>
-
-        <Border Grid.Column="3" Style="{StaticResource CardBorderStyle}">
-          <StackPanel Spacing="4">
-            <TextBlock Text="Active Applications" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="ActiveAppsText" Text="0" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="Active Network" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="ActiveConnectionsText" Text="0 conns" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="ActiveAppsDetailText" Text="0 apps · 0 NICs" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
         </Border>
       </Grid>
 
-      <!-- Live Traffic Graph Card -->
+      <!-- Live Traffic Graph / Breakdown / World Map Card -->
       <Border Style="{StaticResource CardBorderStyle}">
         <StackPanel Spacing="12">
-          <Grid>
-            <TextBlock Text="Live Network Traffic" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-              <ComboBox x:Name="WindowComboBox" SelectedIndex="0" SelectionChanged="WindowComboBox_SelectionChanged">
-                <ComboBoxItem Content="Last 60 seconds" Tag="60" />
-                <ComboBoxItem Content="Last 5 minutes" Tag="300" />
-                <ComboBoxItem Content="Last hour" Tag="3600" />
-                <ComboBoxItem Content="Last 24 hours" Tag="86400" />
-                <ComboBoxItem Content="Last 7 days" Tag="604800" />
-                <ComboBoxItem Content="Last 30 days" Tag="2592000" />
-              </ComboBox>
-              <ToggleButton x:Name="PauseToggleButton" Content="Pause" Click="PauseToggleButton_Click" />
-              <Button x:Name="ClearGraphButton" Content="Clear" Click="ClearGraphButton_Click" />
-            </StackPanel>
+          <Grid RowSpacing="8">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="Network Traffic Monitor" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock x:Name="GraphSummaryText" Grid.Column="1" Text="Avg ↓ 0 B/s · Avg ↑ 0 B/s" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <RadioButtons x:Name="ViewModeButtons" Grid.Column="0" MaxColumns="3" SelectionChanged="ViewModeButtons_SelectionChanged" VerticalAlignment="Center">
+                <RadioButton Content="Graph" Tag="graph" IsChecked="True" />
+                <RadioButton Content="Breakdown" Tag="breakdown" />
+                <RadioButton Content="World Map" Tag="map" />
+              </RadioButtons>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <ComboBox x:Name="WindowComboBox" SelectedIndex="1" SelectionChanged="WindowComboBox_SelectionChanged">
+                  <ComboBoxItem Content="Last 60 seconds" Tag="60" />
+                  <ComboBoxItem Content="Last 5 minutes" Tag="300" />
+                  <ComboBoxItem Content="Last 1 hour" Tag="3600" />
+                  <ComboBoxItem Content="Last 3 hours" Tag="10800" />
+                  <ComboBoxItem Content="Last 24 hours" Tag="86400" />
+                  <ComboBoxItem Content="Last 7 days" Tag="604800" />
+                  <ComboBoxItem Content="Last 30 days" Tag="2592000" />
+                </ComboBox>
+                <ToggleButton x:Name="PauseToggleButton" Content="Pause" Click="PauseToggleButton_Click" />
+                <Button x:Name="ClearGraphButton" Content="Clear" Click="ClearGraphButton_Click" />
+              </StackPanel>
+            </Grid>
           </Grid>
 
-          <controls:TrafficGraphControl x:Name="TrafficGraph" />
+          <!-- Mode 1: Graph -->
+          <controls:TrafficGraphControl x:Name="TrafficGraph" Visibility="Visible" />
+
+          <!-- Mode 2: 4-Column Breakdown (Apps | Hosts | Traffic Type | Countries) -->
+          <StackPanel x:Name="BreakdownViewPanel" Spacing="10" Visibility="Collapsed">
+            <TextBlock x:Name="WanLanSummaryText" Text="WAN endpoints: 0 · LAN endpoints: 0" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock Text="Apps" FontWeight="SemiBold" FontSize="13" />
+                <ListView x:Name="BreakdownAppsList" SelectionMode="None" MaxHeight="220">
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Padding="0,2">
+                        <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Value}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Text="Hosts" FontWeight="SemiBold" FontSize="13" />
+                <ListView x:Name="BreakdownHostsList" SelectionMode="None" MaxHeight="220">
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Padding="0,2">
+                        <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Value}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Spacing="6">
+                <TextBlock Text="Traffic Type" FontWeight="SemiBold" FontSize="13" />
+                <ListView x:Name="BreakdownTypesList" SelectionMode="None" MaxHeight="220">
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Padding="0,2">
+                        <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Value}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+
+              <StackPanel Grid.Column="3" Spacing="6">
+                <TextBlock Text="Countries" FontWeight="SemiBold" FontSize="13" />
+                <ListView x:Name="BreakdownCountriesList" SelectionMode="None" MaxHeight="220">
+                  <ListView.ItemTemplate>
+                    <DataTemplate>
+                      <Grid Padding="0,2">
+                        <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Value}" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ListView.ItemTemplate>
+                </ListView>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+
+          <!-- Mode 3: World Map -->
+          <controls:WorldMapControl x:Name="WorldMap" Visibility="Collapsed" />
         </StackPanel>
       </Border>
+
+      <!-- Detailed Two-Column Breakdown -->
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.2*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Top Active Applications -->
+        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="10">
+            <Grid>
+              <TextBlock Text="Top Active Applications (Live)" FontSize="15" FontWeight="SemiBold" />
+              <TextBlock x:Name="EtwModeHintText" HorizontalAlignment="Right" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+            </Grid>
+
+            <ListView x:Name="TopAppsListView" SelectionMode="None" MaxHeight="260">
+              <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+              </ListView.ItemContainerTransitions>
+              <ListView.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Spacing="4" Padding="0,4">
+                    <Grid ColumnSpacing="8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="95" />
+                        <ColumnDefinition Width="95" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Grid.Column="0" Text="{Binding NameDisplay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Text="{Binding DownDisplay}" Foreground="{StaticResource RedMonitorDownloadBrush}" HorizontalAlignment="Right" FontSize="12" />
+                      <TextBlock Grid.Column="2" Text="{Binding UpDisplay}" Foreground="{StaticResource RedMonitorUploadBrush}" HorizontalAlignment="Right" FontSize="12" />
+                    </Grid>
+                    <ProgressBar Value="{Binding RelativePercent}" Minimum="0" Maximum="100" Height="4" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListView.ItemTemplate>
+            </ListView>
+
+            <TextBlock
+                x:Name="NoTopAppsText"
+                Text="No active per-process traffic observed in this interval."
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Visibility="Collapsed" />
+          </StackPanel>
+        </Border>
+
+        <!-- Right Column: Adapters + Recent Alerts -->
+        <StackPanel Grid.Column="1" Spacing="12">
+          <Border Style="{StaticResource CardBorderStyle}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Network Adapters" FontSize="15" FontWeight="SemiBold" />
+              <ListView x:Name="AdaptersListView" SelectionMode="None" MaxHeight="145">
+                <ListView.ItemContainerTransitions>
+                  <TransitionCollection />
+                </ListView.ItemContainerTransitions>
+                <ListView.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Padding="0,3" ColumnSpacing="8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="85" />
+                        <ColumnDefinition Width="85" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding DownDisplay}" FontSize="12" Foreground="{StaticResource RedMonitorDownloadBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding UpDisplay}" FontSize="12" Foreground="{StaticResource RedMonitorUploadBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardBorderStyle}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Recent Alerts" FontSize="15" FontWeight="SemiBold" />
+              <ListView x:Name="RecentAlertsListView" SelectionMode="None" MaxHeight="110">
+                <ListView.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Padding="0,2">
+                      <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+              <TextBlock x:Name="NoAlertsText" Text="No recent alerts." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
 
     </StackPanel>
   </ScrollViewer>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="RedMonitor.App.Controls.WorldMapControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid MinHeight="260">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <InfoBar
+        x:Name="GeoIpDisabledBar"
+        Grid.Row="0"
+        Margin="0,0,0,8"
+        IsOpen="False"
+        IsClosable="False"
+        Severity="Informational"
+        Title="Optional GeoIP is disabled"
+        Message="Privacy-first default: public IP locations are not queried externally. Enable Optional GeoIP in Settings to plot remote countries on the world map." />
+
+    <Border
+        Grid.Row="1"
+        Background="{ThemeResource LayerFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="6">
+      <Canvas x:Name="MapCanvas" SizeChanged="MapCanvas_SizeChanged" />
+    </Border>
+  </Grid>
+</UserControl>

@@ -14,6 +14,10 @@ bld/
 [Ll]og/
 [Ll]ogs/
 artifacts/
+publish/
+*.tmp
+*.bak
+*.log
 
 # Visual Studio / Rider / VS Code
 .vs/

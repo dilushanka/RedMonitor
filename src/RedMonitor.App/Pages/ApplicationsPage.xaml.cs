@@ -24,6 +24,11 @@ public sealed partial class ApplicationsPage : Page
 
     private void ApplyFilterAndSort()
     {
+        if (AppsListView is null || SearchBox is null || SortComboBox is null)
+        {
+            return;
+        }
+
         string query = SearchBox.Text?.Trim() ?? string.Empty;
         IEnumerable<StoredApplicationRecord> filtered = _allApps;
 

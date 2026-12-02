@@ -15,6 +15,8 @@ public sealed class AppSessionService
 
     public LiveGraphBuffer GraphBuffer { get; } = new(maxPoints: 3600);
 
+    public GeoIpLookupCache GeoIpCache { get; } = new();
+
     public LiveSnapshotDto? LatestSnapshot { get; private set; }
 
     public ServiceStatusDto? LatestStatus { get; private set; }
@@ -25,7 +27,9 @@ public sealed class AppSessionService
 
     public ulong? SelectedAdapterLuid { get; set; }
 
-    public bool MinimizeToTray { get; set; }
+    public bool MinimizeToTray { get; set; } = true;
+
+    public bool ShowTaskbarSpeedOverlay { get; private set; } = true;
 
     public bool GeoIpEnabled { get; set; }
 
@@ -34,6 +38,14 @@ public sealed class AppSessionService
     public event EventHandler? TelemetryUpdated;
 
     public event EventHandler<ElementTheme>? ThemeChanged;
+
+    public event EventHandler<bool>? TaskbarSpeedOverlayChanged;
+
+    public void SetTaskbarSpeedOverlay(bool enabled)
+    {
+        ShowTaskbarSpeedOverlay = enabled;
+        TaskbarSpeedOverlayChanged?.Invoke(this, enabled);
+    }
 
     public void SetTheme(ElementTheme theme)
     {

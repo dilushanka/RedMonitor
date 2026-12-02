@@ -6,14 +6,22 @@
   <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
     <TextBlock Text="About RedMonitor" Style="{ThemeResource TitleTextBlockStyle}" />
     <Border Style="{StaticResource CardBorderStyle}">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="10">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Border Width="14" Height="14" CornerRadius="7" Background="{StaticResource RedMonitorAccentBrush}" VerticalAlignment="Center" />
           <TextBlock Text="RedMonitor" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock x:Name="VersionText" Text="v0.1.0" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Text="Independent, open-source Windows network monitoring, data usage tracking, and application firewall built with .NET 10, WinUI 3, ETW, IP Helper, SQLite, and WFP." TextWrapping="Wrap" />
         <TextBlock Text="Privacy-first: No cloud account, no remote telemetry, and no packet payload inspection." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <HyperlinkButton Content="https://github.com/dilushanka/RedMonitor" NavigateUri="https://github.com/dilushanka/RedMonitor" Padding="0" />
         <TextBlock Text="License: MIT License" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+          <Button x:Name="CheckUpdatesButton" Content="Check for Updates" Style="{StaticResource AccentButtonStyle}" Click="CheckUpdatesButton_Click" />
+          <HyperlinkButton x:Name="DownloadUpdateLink" Content="Download Latest Release" Visibility="Collapsed" />
+        </StackPanel>
+        <InfoBar x:Name="UpdateInfoBar" IsOpen="False" Severity="Informational" />
       </StackPanel>
     </Border>
   </StackPanel>

@@ -1,37 +1,78 @@
-# RedMonitor
+<p align="center">
+  <img src="assets/RedMonitor-logo.png" alt="RedMonitor Logo" width="120" />
+</p>
 
-An independent, open-source Windows network monitoring, data usage tracking, and application-level firewall desktop application built with .NET 10, WinUI 3, ETW, IP Helper, SQLite, and Windows Filtering Platform (WFP).
+<h1 align="center">RedMonitor</h1>
 
-> **Status:** v0.1.0 — Phases 0–8 Implemented (Ready for Review & Release)
+<p align="center">
+  An independent, privacy-first, open-source Windows network monitoring, data usage tracking, and application firewall desktop application built with <strong>.NET 10</strong>, <strong>WinUI 3</strong>, <strong>ETW</strong>, <strong>IP Helper</strong>, <strong>SQLite</strong>, and <strong>Windows Filtering Platform (WFP)</strong>.
+</p>
 
-## Goals
+<p align="center">
+  <a href="https://github.com/dilushanka/RedMonitor/actions/workflows/ci.yml"><img src="https://github.com/dilushanka/RedMonitor/actions/workflows/ci.yml/badge.svg" alt="RedMonitor CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-crimson.svg" alt="MIT License" /></a>
+</p>
 
-- Real-time upload and download speeds across multiple network adapters (Ethernet, Wi-Fi, VPN, virtual).
-- Application-level traffic attribution via Windows ETW, correlated with IP Helper (`GetIfTable2`, `GetExtendedTcpTable`, `GetExtendedUdpTable`).
-- Continuous background monitoring via a least-privilege Windows Service when the desktop UI is closed.
-- Local-first SQLite history, usage limits, alerts, and CSV/JSON exports with zero mandatory cloud accounts or telemetry.
-- Application-level firewall controls via dedicated Windows Filtering Platform (WFP) provider/sublayer rules.
+---
+
+## Features
+
+- **Real-Time Network Dashboard**:
+  - Live download & upload speeds, peak rates, today/monthly/total consumption, active connections, and active NIC count.
+  - **3-Mode Traffic Monitor**: Switch between **Graph** (`60s`, `5m`, `1h`, `3h`, `24h`, `7d`, `30d` with Pause/Resume/Clear), **4-Column Breakdown** (Apps, Hosts, Traffic Type, Countries + WAN/LAN counts), and **World Map**.
+  - **Multi-Adapter Support**: Monitor Ethernet, Wi-Fi, VPN, and virtual adapters individually or aggregated across physical NICs without double-counting.
+- **System Tray & Taskbar Speed Widget**:
+  - Native Windows notification-area icon with live speed tooltip, click-to-restore, and quick context menu.
+  - Compact always-on-top **Taskbar Speed Widget** anchored near the bottom-right taskbar corner.
+- **Applications & Active Connections**:
+  - Per-application usage history, search, sorting, executable path & publisher resolution, and PID-reuse protection.
+  - Active IPv4/IPv6 TCP & UDP connections with non-blocking cached reverse-DNS resolution and passive LAN device discovery (`GetIpNetTable2`).
+- **Data Usage Limits & Alert Engine**:
+  - Daily and monthly data limits, custom billing-cycle start day, configurable threshold alerts (`50%`, `75%`, `90%`, `100%`), cooldown deduplication, and snooze.
+- **Application-Level Firewall (WFP)**:
+  - Transactional user-mode Windows Filtering Platform rules (outbound/inbound block or allow) scoped strictly to RedMonitor's dedicated provider/sublayer GUIDs, with one-click rule recovery.
+- **Local-First & Privacy-Focused**:
+  - Background `RedMonitorService` (`LocalSystem`) collects telemetry even when the UI is closed and persists time-bucketed data to local SQLite (WAL mode) with CSV/JSON export and online backup.
+  - Zero cloud accounts, zero remote telemetry, and optional GeoIP disabled by default (never querying private/LAN/loopback IPs).
+- **Built-In GitHub Update Checker**:
+  - Check for newer releases directly from **About RedMonitor** (`https://github.com/dilushanka/RedMonitor`).
+
+---
 
 ## Solution Structure
 
 ```text
 src/
-  RedMonitor.App/       WinUI 3 desktop client
-  RedMonitor.Service/   Background Windows Service & IPC host
-  RedMonitor.Core/      Domain models, abstractions, traffic/usage/alert logic
-  RedMonitor.Windows/   ETW, IP Helper, TCP/UDP table, and WFP integrations
-  RedMonitor.Storage/   SQLite persistence and migrations
+  RedMonitor.App/       WinUI 3 desktop client, tray icon, and taskbar speed widget
+  RedMonitor.Service/   Background Windows Service, ETW/IP Helper pipeline, & Named Pipe IPC
+  RedMonitor.Core/      Platform-agnostic domain models, calculations, alerts, & IPC contracts
+  RedMonitor.Windows/   ETW, IP Helper (GetIfTable2, TCP/UDP, ARP), process resolver, & WFP
+  RedMonitor.Storage/   SQLite database, versioned migrations, & batched persistence
+  RedMonitor.Cli/       Phase 1 command-line telemetry & transfer-test prototype
 tests/
-  RedMonitor.Core.Tests/        Unit tests for Core logic
-  RedMonitor.IntegrationTests/  Integration tests for Windows, Storage, and IPC
+  RedMonitor.Core.Tests/        xUnit unit tests
+  RedMonitor.IntegrationTests/  xUnit integration tests (IP Helper, SQLite, Named Pipes, WFP)
+installer/
+  RedMonitor.iss        Inno Setup 6 Windows installer script
+scripts/
+  publish-release.ps1   Self-contained win-x64 release publisher
+  build-installer.ps1   Publishes Release binaries and compiles Setup .exe
+  install-service.ps1   Registers & starts RedMonitorService (LocalSystem)
+  uninstall-service.ps1 Stops & removes RedMonitorService
 docs/
-  ARCHITECTURE.md       System architecture, boundaries, and telemetry design
+  ARCHITECTURE.md       System architecture, IPC boundaries, & security design
+  TELEMETRY_FINDINGS.md ETW vs IP Helper accuracy & elevation findings
 ```
+
+---
 
 ## Prerequisites
 
-- Windows 10 (1809 / build 17763 or later) or Windows 11 (x64)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned via `global.json`)
+- **OS**: Windows 10 (1809 / build 17763 or later) or Windows 11 (x64)
+- **SDK**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned via `global.json`)
+- **Installer (optional)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (to compile `RedMonitor-Setup-0.1.0-x64.exe`)
+
+---
 
 ## Building & Testing
 
@@ -41,17 +82,36 @@ dotnet build RedMonitor.slnx --no-restore -c Release
 dotnet test RedMonitor.slnx --no-build -c Release
 ```
 
-## Roadmap
+### Running Locally for Development
 
-- **Phase 0:** Project foundation, solution structure, API boundaries, initial docs & tests
-- **Phase 1:** Network monitoring engine (ETW + IP Helper CLI prototype & accuracy validation)
-- **Phase 2:** Background Windows Service, SQLite storage, and Named Pipe IPC
-- **Phase 3:** WinUI 3 desktop application and live dashboard
-- **Phase 4:** Applications, connections, and network history
-- **Phase 5:** Data usage limits and alerts
-- **Phase 6:** Windows Filtering Platform (WFP) firewall module
-- **Phase 7:** Network device scanner, optional GeoIP, tray controls, advanced settings
-- **Phase 8:** Full testing, security audit, installer, CI/CD, and public release
+1. **Terminal 1** (run PowerShell as **Administrator** for Kernel ETW & WFP firewall rules):
+   ```powershell
+   dotnet run --project src/RedMonitor.Service/RedMonitor.Service.csproj
+   ```
+2. **Terminal 2** (standard user):
+   ```powershell
+   dotnet run --project src/RedMonitor.App/RedMonitor.App.csproj
+   ```
+
+### Building the Windows Installer (`.exe`)
+
+```powershell
+.\scripts\build-installer.ps1
+```
+Output: `artifacts\installer\RedMonitor-Setup-0.1.0-x64.exe`
+
+---
+
+## Documentation & Policies
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Telemetry Findings & Limitations](docs/TELEMETRY_FINDINGS.md)
+- [Changelog](CHANGELOG.md)
+- [Privacy Policy](PRIVACY.md)
+- [Security Policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Third-Party Notices](THIRD-PARTY-NOTICES.md)
 
 ## License
 

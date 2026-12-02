@@ -44,4 +44,70 @@ public sealed class Phase7And8CoreTests
         Assert.Equal(4_000UL, rate.DeltaInBytes);
         Assert.Equal(500UL, rate.DeltaOutBytes);
     }
+
+    [Fact]
+    public void TrafficTypeClassifier_MapsCommonPorts()
+    {
+        Assert.Equal("HTTPS (TLS)", TrafficTypeClassifier.Classify(TransportProtocol.Tcp, 443, 50000));
+        Assert.Equal("QUIC / HTTP3", TrafficTypeClassifier.Classify(TransportProtocol.Udp, 443, 50000));
+        Assert.Equal("DNS", TrafficTypeClassifier.Classify(TransportProtocol.Udp, 53, 50000));
+        Assert.Equal("mDNS", TrafficTypeClassifier.Classify(TransportProtocol.Udp, 5353, 5353));
+    }
+
+    [Fact]
+    public async Task GeoIpLookupCache_NeverQueriesWhenDisabledOrPrivate()
+    {
+        int calls = 0;
+        GeoIpLookupCache cache = new((_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.FromResult<GeoLocationInfo?>(new GeoLocationInfo("United States", "US", 37.7, -122.4));
+        });
+
+        // Private IP always returns Local Network without calling lookup
+        GeoLocationInfo? local = cache.GetOrSchedule(IPAddress.Parse("192.168.1.1"), isGeoIpEnabled: true);
+        Assert.Equal("Local Network", local?.Country);
+        Assert.Equal(0, calls);
+
+        // Public IP when disabled returns null without calling lookup
+        IPAddress pub = IPAddress.Parse("8.8.8.8");
+        Assert.Null(cache.GetOrSchedule(pub, isGeoIpEnabled: false));
+        Assert.Equal(0, calls);
+
+        // Public IP when enabled triggers lookup and caches result
+        Assert.Null(cache.GetOrSchedule(pub, isGeoIpEnabled: true));
+        await Task.Delay(50);
+        GeoLocationInfo? resolved = cache.GetOrSchedule(pub, isGeoIpEnabled: true);
+        Assert.Equal("United States", resolved?.Country);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task GitHubUpdateChecker_DetectsNewerVersionAndInstallerAsset()
+    {
+        const string sampleJson =
+            """
+            {
+              "tag_name": "v0.2.0",
+              "html_url": "https://github.com/dilushanka/RedMonitor/releases/tag/v0.2.0",
+              "assets": [
+                {
+                  "name": "RedMonitor-Setup-0.2.0-x64.exe",
+                  "browser_download_url": "https://github.com/dilushanka/RedMonitor/releases/download/v0.2.0/RedMonitor-Setup-0.2.0-x64.exe"
+                }
+              ]
+            }
+            """;
+
+        GitHubUpdateChecker checker = new((_, _) => Task.FromResult(sampleJson));
+        UpdateCheckResult newer = await checker.CheckForUpdatesAsync(new Version(0, 1, 0));
+
+        Assert.True(newer.UpdateAvailable);
+        Assert.Equal("0.1.0", newer.CurrentVersion);
+        Assert.Equal("0.2.0", newer.LatestVersion);
+        Assert.EndsWith(".exe", newer.InstallerDownloadUrl, StringComparison.Ordinal);
+
+        UpdateCheckResult same = await checker.CheckForUpdatesAsync(new Version(0, 2, 0));
+        Assert.False(same.UpdateAvailable);
+    }
 }

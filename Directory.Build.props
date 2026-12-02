@@ -10,6 +10,7 @@
     <Product>RedMonitor</Product>
     <Copyright>Copyright (c) 2026 Chathura Dilushanka</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/ChathuraDilushanka/RedMonitor</RepositoryUrl>
+    <RepositoryUrl>https://github.com/dilushanka/RedMonitor</RepositoryUrl>
+    <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

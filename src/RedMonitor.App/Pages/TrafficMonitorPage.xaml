@@ -15,6 +15,9 @@
 
     <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0">
       <ListView x:Name="ProcessRatesListView">
+        <ListView.ItemContainerTransitions>
+          <TransitionCollection />
+        </ListView.ItemContainerTransitions>
         <ListView.ItemTemplate>
           <DataTemplate>
             <Grid Padding="12,8" ColumnSpacing="12">

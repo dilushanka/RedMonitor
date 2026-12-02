@@ -12,6 +12,21 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += OnUnhandledException;
+    }
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        try
+        {
+            string logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RedMonitor");
+            Directory.CreateDirectory(logDir);
+            File.WriteAllText(Path.Combine(logDir, "app_crash.log"), $"{DateTimeOffset.Now:O}\n{e.Message}\n{e.Exception}");
+        }
+        catch (IOException)
+        {
+            // Ignore logging failures during crash handling.
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)

@@ -23,6 +23,7 @@ public sealed partial class SettingsPage : Page
 
         StartWithWindowsToggle.IsOn = StartupRegistration.IsEnabled();
         MinimizeToTrayToggle.IsOn = App.Session.MinimizeToTray;
+        ShowTaskbarSpeedToggle.IsOn = App.Session.ShowTaskbarSpeedOverlay;
         GeoIpToggle.IsOn = App.Session.GeoIpEnabled;
 
         _initializing = false;
@@ -63,6 +64,16 @@ public sealed partial class SettingsPage : Page
         }
 
         App.Session.MinimizeToTray = MinimizeToTrayToggle.IsOn;
+    }
+
+    private void ShowTaskbarSpeedToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        App.Session.SetTaskbarSpeedOverlay(ShowTaskbarSpeedToggle.IsOn);
     }
 
     private void GeoIpToggle_Toggled(object sender, RoutedEventArgs e)

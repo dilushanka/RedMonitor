@@ -23,6 +23,11 @@ public sealed partial class ConnectionsPage : Page
 
     private void ApplyFilter()
     {
+        if (ConnectionsListView is null || SearchBox is null || ProtocolComboBox is null)
+        {
+            return;
+        }
+
         string query = SearchBox.Text?.Trim() ?? string.Empty;
         string protoTag = (ProtocolComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
 

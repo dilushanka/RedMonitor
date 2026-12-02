@@ -14,7 +14,7 @@
     <!-- Custom Title Bar -->
     <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="16,0">
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <Border Width="12" Height="12" CornerRadius="6" Background="{StaticResource RedMonitorAccentBrush}" />
+        <Image Source="ms-appx:///Assets/RedMonitor.png" Width="20" Height="20" VerticalAlignment="Center" />
         <TextBlock Text="RedMonitor" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
         <TextBlock Text="Network &amp; Data Usage Monitor" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
       </StackPanel>
@@ -36,7 +36,7 @@
         <NavigationViewItem Content="Connections" Tag="connections" Icon="Globe" />
         <NavigationViewItem Content="Data Usage" Tag="usage" Icon="Calendar" />
         <NavigationViewItem Content="Network History" Tag="history" Icon="Clock" />
-        <NavigationViewItem Content="Firewall" Tag="firewall" Icon="Shield" />
+        <NavigationViewItem Content="Firewall" Tag="firewall" Icon="Permissions" />
         <NavigationViewItem Content="Alerts" Tag="alerts" Icon="Flag" />
       </NavigationView.MenuItems>
 

@@ -41,6 +41,7 @@
           SelectedIndex="1"
           SelectionChanged="RangeComboBox_SelectionChanged">
         <ComboBoxItem Content="Last 1 hour" Tag="3600" />
+        <ComboBoxItem Content="Last 3 hours" Tag="10800" />
         <ComboBoxItem Content="Last 24 hours" Tag="86400" />
         <ComboBoxItem Content="Last 7 days" Tag="604800" />
         <ComboBoxItem Content="Last 30 days" Tag="2592000" />

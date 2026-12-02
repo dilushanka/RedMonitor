@@ -40,6 +40,11 @@ public sealed partial class HistoryPage : Page
 
     private async void RangeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
         if (RangeComboBox.SelectedItem is ComboBoxItem item &&
             item.Tag is string secondsStr &&
             int.TryParse(secondsStr, out int seconds))

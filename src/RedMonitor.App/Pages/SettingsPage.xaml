@@ -23,7 +23,8 @@
         <StackPanel Spacing="10">
           <TextBlock Text="Startup &amp; Window Behavior" FontSize="16" FontWeight="SemiBold" />
           <ToggleSwitch x:Name="StartWithWindowsToggle" Header="Start RedMonitor UI with Windows" Toggled="StartWithWindowsToggle_Toggled" />
-          <ToggleSwitch x:Name="MinimizeToTrayToggle" Header="Hide window instead of exiting on close (background service keeps monitoring)" Toggled="MinimizeToTrayToggle_Toggled" />
+          <ToggleSwitch x:Name="MinimizeToTrayToggle" Header="Minimize to system tray icon on close (background service keeps monitoring)" Toggled="MinimizeToTrayToggle_Toggled" />
+          <ToggleSwitch x:Name="ShowTaskbarSpeedToggle" Header="Show live network speed widget on taskbar right side" Toggled="ShowTaskbarSpeedToggle_Toggled" />
         </StackPanel>
       </Border>
 
