@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>RedMonitor.IntegrationTests</RootNamespace>
+    <AssemblyName>RedMonitor.IntegrationTests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RedMonitor.Core\RedMonitor.Core.csproj" />
+    <ProjectReference Include="..\..\src\RedMonitor.Service\RedMonitor.Service.csproj" />
+    <ProjectReference Include="..\..\src\RedMonitor.Storage\RedMonitor.Storage.csproj" />
+    <ProjectReference Include="..\..\src\RedMonitor.Windows\RedMonitor.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

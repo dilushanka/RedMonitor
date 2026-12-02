@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="RedMonitor.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- RedMonitor Brand & Telemetry Colors -->
+      <Color x:Key="RedMonitorAccentColor">#E11D48</Color>
+      <Color x:Key="RedMonitorDownloadColor">#0EA5E9</Color>
+      <Color x:Key="RedMonitorUploadColor">#E11D48</Color>
+
+      <SolidColorBrush x:Key="RedMonitorAccentBrush" Color="{StaticResource RedMonitorAccentColor}" />
+      <SolidColorBrush x:Key="RedMonitorDownloadBrush" Color="{StaticResource RedMonitorDownloadColor}" />
+      <SolidColorBrush x:Key="RedMonitorUploadBrush" Color="{StaticResource RedMonitorUploadColor}" />
+
+      <Style x:Key="CardBorderStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

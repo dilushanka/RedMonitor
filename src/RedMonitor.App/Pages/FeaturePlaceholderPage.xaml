@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.FeaturePlaceholderPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="12" MaxWidth="640" HorizontalAlignment="Left">
+    <TextBlock x:Name="TitleText" Style="{ThemeResource TitleTextBlockStyle}" />
+    <Border Style="{StaticResource CardBorderStyle}">
+      <TextBlock
+          x:Name="DescriptionText"
+          TextWrapping="Wrap"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Border>
+  </StackPanel>
+</Page>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.AlertsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <Grid Grid.Row="0">
+      <TextBlock Text="Alerts &amp; Notifications" Style="{ThemeResource TitleTextBlockStyle}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="Snooze 1 Hour" Click="SnoozeButton_Click" />
+        <Button Content="Acknowledge All" Click="AckAllButton_Click" />
+        <Button Content="Refresh" Click="RefreshButton_Click" />
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <ListView x:Name="AlertsListView">
+        <ListView.ItemTemplate>
+          <DataTemplate>
+            <Grid Padding="12,8" ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="90" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="{Binding TimestampDisplay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Text="{Binding Message}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3" Text="{Binding StatusDisplay}" FontSize="12" />
+            </Grid>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+    </Border>
+
+    <InfoBar x:Name="StatusInfoBar" Grid.Row="2" IsOpen="False" Severity="Informational" />
+  </Grid>
+</Page>

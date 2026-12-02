@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Authors>RedMonitor Contributors</Authors>
+    <Product>RedMonitor</Product>
+    <Copyright>Copyright (c) 2026 Chathura Dilushanka</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ChathuraDilushanka/RedMonitor</RepositoryUrl>
+  </PropertyGroup>
+</Project>

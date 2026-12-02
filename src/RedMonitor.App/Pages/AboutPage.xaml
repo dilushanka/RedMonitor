@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+    <TextBlock Text="About RedMonitor" Style="{ThemeResource TitleTextBlockStyle}" />
+    <Border Style="{StaticResource CardBorderStyle}">
+      <StackPanel Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Border Width="14" Height="14" CornerRadius="7" Background="{StaticResource RedMonitorAccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="RedMonitor" FontSize="18" FontWeight="SemiBold" />
+        </StackPanel>
+        <TextBlock Text="Independent, open-source Windows network monitoring, data usage tracking, and application firewall built with .NET 10, WinUI 3, ETW, IP Helper, SQLite, and WFP." TextWrapping="Wrap" />
+        <TextBlock Text="Privacy-first: No cloud account, no remote telemetry, and no packet payload inspection." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="License: MIT License" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</Page>

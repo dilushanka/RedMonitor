@@ -1,0 +1,220 @@
+using Microsoft.UI.Xaml;
+using RedMonitor.Core.Ipc;
+using RedMonitor.Core.Models;
+using RedMonitor.Core.Services;
+
+namespace RedMonitor.App.Services;
+
+/// <summary>
+/// Manages IPC polling to <c>RedMonitor.Service</c>, live graph buffering,
+/// selected adapter state, and application theme.
+/// </summary>
+public sealed class AppSessionService
+{
+    private readonly NamedPipeIpcClient _ipcClient = new();
+
+    public LiveGraphBuffer GraphBuffer { get; } = new(maxPoints: 3600);
+
+    public LiveSnapshotDto? LatestSnapshot { get; private set; }
+
+    public ServiceStatusDto? LatestStatus { get; private set; }
+
+    public bool IsServiceConnected { get; private set; }
+
+    public string? ConnectionError { get; private set; }
+
+    public ulong? SelectedAdapterLuid { get; set; }
+
+    public bool MinimizeToTray { get; set; }
+
+    public bool GeoIpEnabled { get; set; }
+
+    public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Default;
+
+    public event EventHandler? TelemetryUpdated;
+
+    public event EventHandler<ElementTheme>? ThemeChanged;
+
+    public void SetTheme(ElementTheme theme)
+    {
+        CurrentTheme = theme;
+        ThemeChanged?.Invoke(this, theme);
+    }
+
+    public async Task PollOnceAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            IpcResponse<LiveSnapshotDto> liveResp = await _ipcClient
+                .SendAsync<LiveSnapshotDto>(new IpcRequest(IpcCommand.GetLiveSnapshot), TimeSpan.FromSeconds(1), cancellationToken)
+                .ConfigureAwait(false);
+
+            IpcResponse<ServiceStatusDto> statusResp = await _ipcClient
+                .SendAsync<ServiceStatusDto>(new IpcRequest(IpcCommand.GetStatus), TimeSpan.FromSeconds(1), cancellationToken)
+                .ConfigureAwait(false);
+
+            if (liveResp.Success && liveResp.Data is not null)
+            {
+                LatestSnapshot = liveResp.Data;
+                LatestStatus = statusResp.Success ? statusResp.Data : null;
+                IsServiceConnected = true;
+                ConnectionError = null;
+
+                (double downBps, double upBps) = GetSelectedSpeeds(liveResp.Data);
+                GraphBuffer.AddPoint(liveResp.Data.TimestampUtc, downBps, upBps);
+            }
+            else
+            {
+                IsServiceConnected = false;
+                ConnectionError = liveResp.Error ?? "Service returned an empty snapshot.";
+            }
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            IsServiceConnected = false;
+            ConnectionError = ex.Message;
+        }
+
+        TelemetryUpdated?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task<IReadOnlyList<AdapterTrafficBucket>> QueryHistoryAsync(
+        TimeSpan window,
+        ulong? interfaceLuid,
+        CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset to = DateTimeOffset.UtcNow;
+        return SendQueryOrEmptyAsync<AdapterTrafficBucket>(
+            new IpcRequest(IpcCommand.GetHistoryBuckets, interfaceLuid, to - window, to),
+            cancellationToken);
+    }
+
+    public Task<IReadOnlyList<StoredApplicationRecord>> QueryApplicationsAsync(CancellationToken cancellationToken = default)
+    {
+        return SendQueryOrEmptyAsync<StoredApplicationRecord>(
+            new IpcRequest(IpcCommand.GetApplications),
+            cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ConnectionViewDto>> QueryConnectionsAsync(CancellationToken cancellationToken = default)
+    {
+        return SendQueryOrEmptyAsync<ConnectionViewDto>(
+            new IpcRequest(IpcCommand.GetConnectionViews),
+            cancellationToken);
+    }
+
+    public Task<IReadOnlyList<AppTrafficBucket>> QueryAppHistoryAsync(
+        TimeSpan window,
+        string? searchFilter,
+        CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset to = DateTimeOffset.UtcNow;
+        return SendQueryOrEmptyAsync<AppTrafficBucket>(
+            new IpcRequest(IpcCommand.GetAppHistoryBuckets, FromUtc: to - window, ToUtc: to, SearchFilter: searchFilter),
+            cancellationToken);
+    }
+
+    public async Task<DataUsageSettings?> QueryUsageSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        IpcResponse<DataUsageSettings> resp = await SendRawAsync<DataUsageSettings>(new IpcRequest(IpcCommand.GetUsageSettings), cancellationToken).ConfigureAwait(false);
+        return resp.Success ? resp.Data : null;
+    }
+
+    public async Task<bool> SaveUsageSettingsAsync(DataUsageSettings settings, CancellationToken cancellationToken = default)
+    {
+        IpcResponse<bool> resp = await SendRawAsync<bool>(new IpcRequest(IpcCommand.SaveUsageSettings, UsageSettings: settings), cancellationToken).ConfigureAwait(false);
+        return resp.Success && resp.Data;
+    }
+
+    public Task<IReadOnlyList<AlertRecord>> QueryAlertsAsync(CancellationToken cancellationToken = default)
+    {
+        return SendQueryOrEmptyAsync<AlertRecord>(new IpcRequest(IpcCommand.GetAlerts), cancellationToken);
+    }
+
+    public async Task<bool> AcknowledgeAllAlertsAsync(CancellationToken cancellationToken = default)
+    {
+        IpcResponse<bool> resp = await SendRawAsync<bool>(new IpcRequest(IpcCommand.AcknowledgeAllAlerts), cancellationToken).ConfigureAwait(false);
+        return resp.Success && resp.Data;
+    }
+
+    public Task<IReadOnlyList<FirewallRuleRecord>> QueryFirewallRulesAsync(CancellationToken cancellationToken = default)
+    {
+        return SendQueryOrEmptyAsync<FirewallRuleRecord>(new IpcRequest(IpcCommand.GetFirewallRules), cancellationToken);
+    }
+
+    public async Task<IpcResponse<bool>> UpsertFirewallRuleAsync(FirewallRuleRecord rule, CancellationToken cancellationToken = default)
+    {
+        return await SendRawAsync<bool>(new IpcRequest(IpcCommand.UpsertFirewallRule, FirewallRule: rule), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IpcResponse<bool>> DeleteFirewallRuleAsync(Guid ruleId, CancellationToken cancellationToken = default)
+    {
+        return await SendRawAsync<bool>(new IpcRequest(IpcCommand.DeleteFirewallRule, FirewallRuleId: ruleId), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IpcResponse<int>> RecoverFirewallRulesAsync(CancellationToken cancellationToken = default)
+    {
+        return await SendRawAsync<int>(new IpcRequest(IpcCommand.RecoverFirewallRules), cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<IReadOnlyList<LanDeviceDto>> QueryLanDevicesAsync(CancellationToken cancellationToken = default)
+    {
+        return SendQueryOrEmptyAsync<LanDeviceDto>(new IpcRequest(IpcCommand.GetLanDevices), cancellationToken);
+    }
+
+    public async Task<IpcResponse<string>> BackupDatabaseAsync(CancellationToken cancellationToken = default)
+    {
+        return await SendRawAsync<string>(new IpcRequest(IpcCommand.BackupDatabase), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IpcResponse<T>> SendRawAsync<T>(IpcRequest request, CancellationToken cancellationToken)
+    {
+        if (!IsServiceConnected)
+        {
+            return new IpcResponse<T>(false, "Service is offline.", default);
+        }
+
+        try
+        {
+            return await _ipcClient.SendAsync<T>(request, TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            return new IpcResponse<T>(false, ex.Message, default);
+        }
+    }
+
+    private async Task<IReadOnlyList<T>> SendQueryOrEmptyAsync<T>(IpcRequest request, CancellationToken cancellationToken)
+    {
+        if (!IsServiceConnected)
+        {
+            return [];
+        }
+
+        try
+        {
+            IpcResponse<IReadOnlyList<T>> resp = await _ipcClient
+                .SendAsync<IReadOnlyList<T>>(request, TimeSpan.FromSeconds(2), cancellationToken)
+                .ConfigureAwait(false);
+
+            return resp.Success && resp.Data is not null ? resp.Data : [];
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public (double DownloadBps, double UploadBps) GetSelectedSpeeds(LiveSnapshotDto snapshot)
+    {
+        if (SelectedAdapterLuid is null)
+        {
+            return (snapshot.DownloadBytesPerSecond, snapshot.UploadBytesPerSecond);
+        }
+
+        AdapterRateDto? match = snapshot.Adapters.FirstOrDefault(a => a.Adapter.InterfaceLuid == SelectedAdapterLuid.Value);
+        return match is not null
+            ? (match.DownloadBytesPerSecond, match.UploadBytesPerSecond)
+            : (0, 0);
+    }
+}

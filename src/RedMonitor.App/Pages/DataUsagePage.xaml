@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.DataUsagePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="16" MaxWidth="840" HorizontalAlignment="Left">
+      <TextBlock Text="Data Usage &amp; Limits" Style="{ThemeResource TitleTextBlockStyle}" />
+
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Daily Usage" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="DailySummaryText" Text="0 B used" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ProgressBar x:Name="DailyProgressBar" Minimum="0" Maximum="100" Value="0" />
+            <TextBlock x:Name="DailyBreakdownText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Monthly Billing Cycle" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock x:Name="MonthlySummaryText" Text="0 B used" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ProgressBar x:Name="MonthlyProgressBar" Minimum="0" Maximum="100" Value="0" />
+            <TextBlock x:Name="MonthlyBreakdownText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Configure Limits &amp; Billing Cycle" FontSize="16" FontWeight="SemiBold" />
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <NumberBox x:Name="DailyLimitGbBox" Grid.Column="0" Header="Daily Limit (GB, 0 = off)" Minimum="0" Maximum="10000" Value="0" />
+            <NumberBox x:Name="MonthlyLimitGbBox" Grid.Column="1" Header="Monthly Limit (GB, 0 = off)" Minimum="0" Maximum="100000" Value="0" />
+            <NumberBox x:Name="BillingDayBox" Grid.Column="2" Header="Billing Start Day (1-28)" Minimum="1" Maximum="28" Value="1" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Save Limits" Style="{StaticResource AccentButtonStyle}" Click="SaveButton_Click" />
+            <Button Content="Refresh" Click="RefreshButton_Click" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <InfoBar x:Name="StatusInfoBar" IsOpen="False" Severity="Success" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

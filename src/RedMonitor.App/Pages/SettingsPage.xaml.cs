@@ -1,0 +1,86 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using RedMonitor.App.Services;
+using RedMonitor.Core.Ipc;
+
+namespace RedMonitor.App.Pages;
+
+public sealed partial class SettingsPage : Page
+{
+    private readonly bool _initializing;
+
+    public SettingsPage()
+    {
+        _initializing = true;
+        InitializeComponent();
+
+        ThemeComboBox.SelectedIndex = App.Session.CurrentTheme switch
+        {
+            ElementTheme.Light => 1,
+            ElementTheme.Dark => 2,
+            _ => 0
+        };
+
+        StartWithWindowsToggle.IsOn = StartupRegistration.IsEnabled();
+        MinimizeToTrayToggle.IsOn = App.Session.MinimizeToTray;
+        GeoIpToggle.IsOn = App.Session.GeoIpEnabled;
+
+        _initializing = false;
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || ThemeComboBox.SelectedItem is not ComboBoxItem item || item.Tag is not string tag)
+        {
+            return;
+        }
+
+        ElementTheme theme = tag switch
+        {
+            "Light" => ElementTheme.Light,
+            "Dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+
+        App.Session.SetTheme(theme);
+    }
+
+    private void StartWithWindowsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        StartupRegistration.SetEnabled(StartWithWindowsToggle.IsOn);
+    }
+
+    private void MinimizeToTrayToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        App.Session.MinimizeToTray = MinimizeToTrayToggle.IsOn;
+    }
+
+    private void GeoIpToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        App.Session.GeoIpEnabled = GeoIpToggle.IsOn;
+    }
+
+    private async void BackupDbButton_Click(object sender, RoutedEventArgs e)
+    {
+        IpcResponse<string> resp = await App.Session.BackupDatabaseAsync();
+        StatusInfoBar.Severity = resp.Success ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+        StatusInfoBar.Title = resp.Success ? "Backup Created" : "Backup Failed";
+        StatusInfoBar.Message = resp.Success ? $"Saved to {resp.Data}" : resp.Error ?? "Service offline.";
+        StatusInfoBar.IsOpen = true;
+    }
+}

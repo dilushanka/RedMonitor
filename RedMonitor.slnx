@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RedMonitor.App/RedMonitor.App.csproj" />
+    <Project Path="src/RedMonitor.Cli/RedMonitor.Cli.csproj" />
+    <Project Path="src/RedMonitor.Core/RedMonitor.Core.csproj" />
+    <Project Path="src/RedMonitor.Service/RedMonitor.Service.csproj" />
+    <Project Path="src/RedMonitor.Storage/RedMonitor.Storage.csproj" />
+    <Project Path="src/RedMonitor.Windows/RedMonitor.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RedMonitor.Core.Tests/RedMonitor.Core.Tests.csproj" />
+    <Project Path="tests/RedMonitor.IntegrationTests/RedMonitor.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

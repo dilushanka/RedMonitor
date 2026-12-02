@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+      <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" />
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="Choose the RedMonitor application theme." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+          <ComboBox x:Name="ThemeComboBox" MinWidth="220" SelectionChanged="ThemeComboBox_SelectionChanged">
+            <ComboBoxItem Content="Use System Setting" Tag="Default" />
+            <ComboBoxItem Content="Light" Tag="Light" />
+            <ComboBoxItem Content="Dark" Tag="Dark" />
+          </ComboBox>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Startup &amp; Window Behavior" FontSize="16" FontWeight="SemiBold" />
+          <ToggleSwitch x:Name="StartWithWindowsToggle" Header="Start RedMonitor UI with Windows" Toggled="StartWithWindowsToggle_Toggled" />
+          <ToggleSwitch x:Name="MinimizeToTrayToggle" Header="Hide window instead of exiting on close (background service keeps monitoring)" Toggled="MinimizeToTrayToggle_Toggled" />
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Privacy &amp; Optional Services" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="GeoIP lookups are disabled by default. Private, loopback, and LAN IP addresses are never transmitted externally." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+          <ToggleSwitch x:Name="GeoIpToggle" Header="Enable optional GeoIP lookups for public remote IPs" Toggled="GeoIpToggle_Toggled" />
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Database &amp; Maintenance" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="Create a consistent online backup of the local SQLite database." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" />
+          <Button Content="Backup SQLite Database" Click="BackupDbButton_Click" />
+        </StackPanel>
+      </Border>
+
+      <InfoBar x:Name="StatusInfoBar" IsOpen="False" Severity="Informational" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

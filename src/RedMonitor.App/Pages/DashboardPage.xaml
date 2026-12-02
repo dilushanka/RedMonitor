@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="RedMonitor.App.Pages.DashboardPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RedMonitor.App.Controls">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="16">
+
+      <!-- Header & Adapter Selection -->
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Text="Network Dashboard" Style="{ThemeResource TitleTextBlockStyle}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border x:Name="StatusDot" Width="8" Height="8" CornerRadius="4" Background="#EF4444" VerticalAlignment="Center" />
+            <TextBlock x:Name="ServiceStatusText" Text="Connecting to RedMonitor Service..." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+          </StackPanel>
+        </StackPanel>
+
+        <ComboBox
+            x:Name="AdapterComboBox"
+            Grid.Column="1"
+            MinWidth="240"
+            VerticalAlignment="Center"
+            SelectionChanged="AdapterComboBox_SelectionChanged" />
+
+        <Button
+            x:Name="ReconnectButton"
+            Grid.Column="2"
+            Content="Refresh"
+            VerticalAlignment="Center"
+            Click="ReconnectButton_Click" />
+      </Grid>
+
+      <!-- Service Offline Banner -->
+      <InfoBar
+          x:Name="ServiceOfflineBar"
+          IsOpen="False"
+          Severity="Warning"
+          Title="RedMonitor Service is not running"
+          Message="Start RedMonitor.Service to collect live background traffic and persisted statistics." />
+
+      <!-- Primary KPI Row -->
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Download Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="DownloadSpeedText" Text="0 B/s" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorDownloadBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Upload Speed" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="UploadSpeedText" Text="0 B/s" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource RedMonitorUploadBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Consumed Today" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="TodayUsageText" Text="0 B" FontSize="24" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="3" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Consumed This Month" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="MonthUsageText" Text="0 B" FontSize="24" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Secondary KPI Row -->
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Total Downloaded" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="TotalDownText" Text="0 B" FontSize="18" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Total Uploaded" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="TotalUpText" Text="0 B" FontSize="18" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Active Connections" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="ActiveConnectionsText" Text="0" FontSize="18" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="3" Style="{StaticResource CardBorderStyle}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Active Applications" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="ActiveAppsText" Text="0" FontSize="18" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Live Traffic Graph Card -->
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="12">
+          <Grid>
+            <TextBlock Text="Live Network Traffic" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+              <ComboBox x:Name="WindowComboBox" SelectedIndex="0" SelectionChanged="WindowComboBox_SelectionChanged">
+                <ComboBoxItem Content="Last 60 seconds" Tag="60" />
+                <ComboBoxItem Content="Last 5 minutes" Tag="300" />
+                <ComboBoxItem Content="Last hour" Tag="3600" />
+                <ComboBoxItem Content="Last 24 hours" Tag="86400" />
+                <ComboBoxItem Content="Last 7 days" Tag="604800" />
+                <ComboBoxItem Content="Last 30 days" Tag="2592000" />
+              </ComboBox>
+              <ToggleButton x:Name="PauseToggleButton" Content="Pause" Click="PauseToggleButton_Click" />
+              <Button x:Name="ClearGraphButton" Content="Clear" Click="ClearGraphButton_Click" />
+            </StackPanel>
+          </Grid>
+
+          <controls:TrafficGraphControl x:Name="TrafficGraph" />
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</Page>
