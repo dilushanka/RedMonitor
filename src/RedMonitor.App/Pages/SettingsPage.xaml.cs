@@ -24,9 +24,23 @@ public sealed partial class SettingsPage : Page
         StartWithWindowsToggle.IsOn = StartupRegistration.IsEnabled();
         MinimizeToTrayToggle.IsOn = App.Session.MinimizeToTray;
         ShowTaskbarSpeedToggle.IsOn = App.Session.ShowTaskbarSpeedOverlay;
+        LockSpeedOverlayToggle.IsOn = App.Session.IsSpeedOverlayLocked;
         GeoIpToggle.IsOn = App.Session.GeoIpEnabled;
 
         _initializing = false;
+
+        Loaded += (_, _) => App.Session.SpeedOverlayLockChanged += OnSpeedOverlayLockChanged;
+        Unloaded += (_, _) => App.Session.SpeedOverlayLockChanged -= OnSpeedOverlayLockChanged;
+    }
+
+    private void OnSpeedOverlayLockChanged(object? sender, bool locked)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            LockSpeedOverlayToggle.Toggled -= LockSpeedOverlayToggle_Toggled;
+            LockSpeedOverlayToggle.IsOn = locked;
+            LockSpeedOverlayToggle.Toggled += LockSpeedOverlayToggle_Toggled;
+        });
     }
 
     private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -74,6 +88,25 @@ public sealed partial class SettingsPage : Page
         }
 
         App.Session.SetTaskbarSpeedOverlay(ShowTaskbarSpeedToggle.IsOn);
+    }
+
+    private void LockSpeedOverlayToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        App.Session.SetSpeedOverlayLocked(LockSpeedOverlayToggle.IsOn);
+    }
+
+    private void ResetSpeedOverlayPosButton_Click(object sender, RoutedEventArgs e)
+    {
+        App.Session.ResetSpeedOverlayPosition();
+        StatusInfoBar.Severity = InfoBarSeverity.Informational;
+        StatusInfoBar.Title = "Widget Position Reset";
+        StatusInfoBar.Message = "Floating speed widget moved back to the default taskbar corner.";
+        StatusInfoBar.IsOpen = true;
     }
 
     private void GeoIpToggle_Toggled(object sender, RoutedEventArgs e)

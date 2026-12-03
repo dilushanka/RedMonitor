@@ -25,6 +25,10 @@
           <ToggleSwitch x:Name="StartWithWindowsToggle" Header="Start RedMonitor UI with Windows" Toggled="StartWithWindowsToggle_Toggled" />
           <ToggleSwitch x:Name="MinimizeToTrayToggle" Header="Minimize to system tray icon on close (background service keeps monitoring)" Toggled="MinimizeToTrayToggle_Toggled" />
           <ToggleSwitch x:Name="ShowTaskbarSpeedToggle" Header="Show live network speed widget on taskbar right side" Toggled="ShowTaskbarSpeedToggle_Toggled" />
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <ToggleSwitch x:Name="LockSpeedOverlayToggle" Header="Lock floating speed widget position" Toggled="LockSpeedOverlayToggle_Toggled" />
+            <Button Content="Reset Widget Position" VerticalAlignment="Bottom" Margin="0,0,0,4" Click="ResetSpeedOverlayPosButton_Click" />
+          </StackPanel>
         </StackPanel>
       </Border>
 

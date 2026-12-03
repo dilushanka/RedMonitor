@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.UI.Xaml;
 using RedMonitor.Core.Ipc;
 using RedMonitor.Core.Models;
@@ -11,9 +12,16 @@ namespace RedMonitor.App.Services;
 /// </summary>
 public sealed class AppSessionService
 {
+    private static readonly string OverlaySettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "RedMonitor",
+        "overlay_settings.json");
+
     private readonly NamedPipeIpcClient _ipcClient = new();
 
     public LiveGraphBuffer GraphBuffer { get; } = new(maxPoints: 3600);
+
+    public LiveGraphBuffer LanGraphBuffer { get; } = new(maxPoints: 3600);
 
     public GeoIpLookupCache GeoIpCache { get; } = new();
 
@@ -31,6 +39,12 @@ public sealed class AppSessionService
 
     public bool ShowTaskbarSpeedOverlay { get; private set; } = true;
 
+    public bool IsSpeedOverlayLocked { get; private set; } = true;
+
+    public int? SpeedOverlayX { get; private set; }
+
+    public int? SpeedOverlayY { get; private set; }
+
     public bool GeoIpEnabled { get; set; }
 
     public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Default;
@@ -41,11 +55,92 @@ public sealed class AppSessionService
 
     public event EventHandler<bool>? TaskbarSpeedOverlayChanged;
 
+    public event EventHandler<bool>? SpeedOverlayLockChanged;
+
+    public event EventHandler? SpeedOverlayResetRequested;
+
+    public AppSessionService()
+    {
+        LoadOverlaySettings();
+    }
+
     public void SetTaskbarSpeedOverlay(bool enabled)
     {
         ShowTaskbarSpeedOverlay = enabled;
         TaskbarSpeedOverlayChanged?.Invoke(this, enabled);
     }
+
+    public void SetSpeedOverlayLocked(bool locked)
+    {
+        if (IsSpeedOverlayLocked == locked)
+        {
+            return;
+        }
+
+        IsSpeedOverlayLocked = locked;
+        SaveOverlaySettings();
+        SpeedOverlayLockChanged?.Invoke(this, locked);
+    }
+
+    public void SaveSpeedOverlayPosition(int x, int y)
+    {
+        SpeedOverlayX = x;
+        SpeedOverlayY = y;
+        SaveOverlaySettings();
+    }
+
+    public void ResetSpeedOverlayPosition()
+    {
+        SpeedOverlayX = null;
+        SpeedOverlayY = null;
+        SaveOverlaySettings();
+        SpeedOverlayResetRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void LoadOverlaySettings()
+    {
+        try
+        {
+            if (!File.Exists(OverlaySettingsPath))
+            {
+                return;
+            }
+
+            string json = File.ReadAllText(OverlaySettingsPath);
+            OverlaySettingsData? data = JsonSerializer.Deserialize<OverlaySettingsData>(json);
+            if (data is not null)
+            {
+                IsSpeedOverlayLocked = data.IsLocked;
+                SpeedOverlayX = data.X;
+                SpeedOverlayY = data.Y;
+            }
+        }
+        catch (Exception)
+        {
+            // Ignore malformed or inaccessible settings file.
+        }
+    }
+
+    private void SaveOverlaySettings()
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(OverlaySettingsPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            OverlaySettingsData data = new(IsSpeedOverlayLocked, SpeedOverlayX, SpeedOverlayY);
+            File.WriteAllText(OverlaySettingsPath, JsonSerializer.Serialize(data));
+        }
+        catch (Exception)
+        {
+            // Ignore write errors for non-critical UI preferences.
+        }
+    }
+
+    private sealed record OverlaySettingsData(bool IsLocked, int? X, int? Y);
 
     public void SetTheme(ElementTheme theme)
     {
@@ -74,6 +169,19 @@ public sealed class AppSessionService
 
                 (double downBps, double upBps) = GetSelectedSpeeds(liveResp.Data);
                 GraphBuffer.AddPoint(liveResp.Data.TimestampUtc, downBps, upBps);
+
+                double lanDownBps = 0;
+                double lanUpBps = 0;
+                foreach (AdapterRateDto adapter in liveResp.Data.Adapters)
+                {
+                    if (adapter.Adapter.IsVirtual || adapter.Adapter.Kind == AdapterKind.Loopback)
+                    {
+                        lanDownBps += adapter.DownloadBytesPerSecond;
+                        lanUpBps += adapter.UploadBytesPerSecond;
+                    }
+                }
+
+                LanGraphBuffer.AddPoint(liveResp.Data.TimestampUtc, lanDownBps, lanUpBps);
             }
             else
             {

@@ -10,24 +10,57 @@
       BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
       BorderThickness="1"
       CornerRadius="8"
-      Padding="10,6"
-      PointerPressed="RootBorder_PointerPressed">
-    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-      <Border Width="8" Height="8" CornerRadius="4" Background="{StaticResource RedMonitorAccentBrush}" VerticalAlignment="Center" />
-      <TextBlock
-          x:Name="DownText"
-          Text="↓ 0 B/s"
-          FontSize="12"
-          FontWeight="SemiBold"
-          Foreground="{StaticResource RedMonitorDownloadBrush}"
-          VerticalAlignment="Center" />
-      <TextBlock
-          x:Name="UpText"
-          Text="↑ 0 B/s"
-          FontSize="12"
-          FontWeight="SemiBold"
-          Foreground="{StaticResource RedMonitorUploadBrush}"
-          VerticalAlignment="Center" />
-    </StackPanel>
+      Padding="10,4,6,4"
+      PointerPressed="RootBorder_PointerPressed"
+      PointerMoved="RootBorder_PointerMoved"
+      PointerReleased="RootBorder_PointerReleased"
+      PointerCaptureLost="RootBorder_PointerCaptureLost">
+    <Border.ContextFlyout>
+      <MenuFlyout x:Name="OverlayContextMenu">
+        <MenuFlyoutItem x:Name="LockMenuItem" Text="Unlock Position (Drag to move)" Click="LockMenuItem_Click" />
+        <MenuFlyoutItem Text="Reset to Taskbar Corner" Click="ResetPositionMenuItem_Click" />
+        <MenuFlyoutSeparator />
+        <MenuFlyoutItem Text="Open RedMonitor" Click="OpenMenuItem_Click" />
+        <MenuFlyoutItem Text="Hide Speed Widget" Click="HideMenuItem_Click" />
+      </MenuFlyout>
+    </Border.ContextFlyout>
+    <Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+        <Border x:Name="StatusDot" Width="8" Height="8" CornerRadius="4" Background="{StaticResource RedMonitorAccentBrush}" VerticalAlignment="Center" />
+        <TextBlock
+            x:Name="DownText"
+            Text="↓ 0 B/s"
+            FontSize="12"
+            FontWeight="SemiBold"
+            Foreground="{StaticResource RedMonitorDownloadBrush}"
+            VerticalAlignment="Center" />
+        <TextBlock
+            x:Name="UpText"
+            Text="↑ 0 B/s"
+            FontSize="12"
+            FontWeight="SemiBold"
+            Foreground="{StaticResource RedMonitorUploadBrush}"
+            VerticalAlignment="Center" />
+      </StackPanel>
+
+      <Button
+          x:Name="LockButton"
+          Grid.Column="1"
+          Width="24"
+          Height="24"
+          Padding="0"
+          Background="Transparent"
+          BorderThickness="0"
+          VerticalAlignment="Center"
+          Click="LockButton_Click"
+          ToolTipService.ToolTip="Position locked (click to unlock and drag)">
+        <FontIcon x:Name="LockIcon" Glyph="&#xE72E;" FontSize="11" />
+      </Button>
+    </Grid>
   </Border>
 </Window>

@@ -119,23 +119,86 @@ public sealed partial class DashboardPage : Page
         ActiveConnectionsText.Text = $"{snap.ActiveConnections.ToString(CultureInfo.CurrentCulture)} conns";
         ActiveAppsDetailText.Text = $"{snap.ActiveApplications} active apps · {upNicCount} NICs up";
 
-        IReadOnlyList<GraphDataPoint> points = await LoadWindowPointsAsync(snap);
-        TrafficGraph.SetData(points);
-        UpdateGraphAndPeakMetrics(points, snap.UsageTotals);
+        WindowLoadResult windowData = await LoadWindowPointsAsync(snap);
+        TrafficGraph.SetData(windowData.Points);
+        UpdateGraphAndPeakMetrics(windowData.Points, snap.UsageTotals);
+        TrafficStatsBar.Update(
+            windowData.WindowDownBytes,
+            windowData.WindowUpBytes,
+            downBps,
+            upBps,
+            windowData.WanDownBytes,
+            windowData.WanUpBytes,
+            windowData.LanDownBytes,
+            windowData.LanUpBytes);
 
         UpdateTopAppsPanel(snap);
         UpdateAdaptersPanel(snap.Adapters);
     }
 
-    private async Task<IReadOnlyList<GraphDataPoint>> LoadWindowPointsAsync(LiveSnapshotDto snap)
+    private sealed record WindowLoadResult(
+        IReadOnlyList<GraphDataPoint> Points,
+        double WindowDownBytes,
+        double WindowUpBytes,
+        double WanDownBytes,
+        double WanUpBytes,
+        double LanDownBytes,
+        double LanUpBytes);
+
+    private async Task<WindowLoadResult> LoadWindowPointsAsync(LiveSnapshotDto snap)
     {
         if (_selectedWindow <= TimeSpan.FromHours(1))
         {
-            return App.Session.GraphBuffer.GetWindow(_selectedWindow, snap.TimestampUtc);
+            IReadOnlyList<GraphDataPoint> points = App.Session.GraphBuffer.GetWindow(_selectedWindow, snap.TimestampUtc);
+            double downBytes = points.Sum(p => p.DownloadBytesPerSecond);
+            double upBytes = points.Sum(p => p.UploadBytesPerSecond);
+
+            bool selectedIsLan = App.Session.SelectedAdapterLuid is ulong selectedLuid &&
+                snap.Adapters.Any(a => a.Adapter.InterfaceLuid == selectedLuid && (a.Adapter.IsVirtual || a.Adapter.Kind == AdapterKind.Loopback));
+
+            if (selectedIsLan)
+            {
+                return new WindowLoadResult(points, downBytes, upBytes, 0, 0, downBytes, upBytes);
+            }
+
+            IReadOnlyList<GraphDataPoint> lanPoints = App.Session.LanGraphBuffer.GetWindow(_selectedWindow, snap.TimestampUtc);
+            double lanDown = App.Session.SelectedAdapterLuid is null ? lanPoints.Sum(p => p.DownloadBytesPerSecond) : 0;
+            double lanUp = App.Session.SelectedAdapterLuid is null ? lanPoints.Sum(p => p.UploadBytesPerSecond) : 0;
+
+            return new WindowLoadResult(points, downBytes, upBytes, downBytes, upBytes, lanDown, lanUp);
         }
 
         IReadOnlyList<AdapterTrafficBucket> buckets = await App.Session.QueryHistoryAsync(_selectedWindow, App.Session.SelectedAdapterLuid);
-        return buckets
+        HashSet<ulong> lanLuids = snap.Adapters
+            .Where(a => a.Adapter.IsVirtual || a.Adapter.Kind == AdapterKind.Loopback)
+            .Select(a => a.Adapter.InterfaceLuid)
+            .ToHashSet();
+
+        double totalDown = 0;
+        double totalUp = 0;
+        double wanDown = 0;
+        double wanUp = 0;
+        double lanBucketDown = 0;
+        double lanBucketUp = 0;
+
+        foreach (AdapterTrafficBucket bucket in buckets)
+        {
+            totalDown += bucket.InboundBytes;
+            totalUp += bucket.OutboundBytes;
+
+            if (lanLuids.Contains(bucket.InterfaceLuid))
+            {
+                lanBucketDown += bucket.InboundBytes;
+                lanBucketUp += bucket.OutboundBytes;
+            }
+            else
+            {
+                wanDown += bucket.InboundBytes;
+                wanUp += bucket.OutboundBytes;
+            }
+        }
+
+        List<GraphDataPoint> aggregated = buckets
             .GroupBy(b => b.BucketStartUtc)
             .OrderBy(g => g.Key)
             .Select(g => new GraphDataPoint(
@@ -143,6 +206,8 @@ public sealed partial class DashboardPage : Page
                 g.Sum(x => (double)x.InboundBytes) / 60.0,
                 g.Sum(x => (double)x.OutboundBytes) / 60.0))
             .ToList();
+
+        return new WindowLoadResult(aggregated, totalDown, totalUp, wanDown, wanUp, lanBucketDown, lanBucketUp);
     }
 
     private void UpdateGraphAndPeakMetrics(IReadOnlyList<GraphDataPoint> points, UsageTotals totals)
@@ -326,7 +391,9 @@ public sealed partial class DashboardPage : Page
     private void ClearGraphButton_Click(object sender, RoutedEventArgs e)
     {
         App.Session.GraphBuffer.Clear();
+        App.Session.LanGraphBuffer.Clear();
         TrafficGraph.SetData([]);
+        TrafficStatsBar.Update(0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     private async void ReconnectButton_Click(object sender, RoutedEventArgs e)

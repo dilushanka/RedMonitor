@@ -219,6 +219,11 @@
 
           <!-- Mode 3: World Map -->
           <controls:WorldMapControl x:Name="WorldMap" Visibility="Collapsed" />
+
+          <!-- GlassWire-style Window Summary Stats Bar -->
+          <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <controls:TrafficStatsBarControl x:Name="TrafficStatsBar" />
+          </Border>
         </StackPanel>
       </Border>
 

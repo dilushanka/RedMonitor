@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window, IDisposable
         App.Session.ThemeChanged += OnThemeChanged;
         App.Session.TelemetryUpdated += OnTelemetryUpdated;
         App.Session.TaskbarSpeedOverlayChanged += OnTaskbarSpeedOverlayChanged;
+        App.Session.SpeedOverlayLockChanged += OnSpeedOverlayLockChanged;
+        App.Session.SpeedOverlayResetRequested += OnSpeedOverlayResetRequested;
         RootGrid.RequestedTheme = App.Session.CurrentTheme;
         AppWindow.Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
@@ -49,6 +51,8 @@ public sealed partial class MainWindow : Window, IDisposable
         _speedOverlay = new TaskbarSpeedOverlayWindow();
         _speedOverlay.OpenMainWindowRequested += (_, _) => DispatcherQueue.TryEnqueue(RestoreFromTray);
         _speedOverlay.SetTheme(App.Session.CurrentTheme);
+        _speedOverlay.SetLocked(App.Session.IsSpeedOverlayLocked);
+        _speedOverlay.ApplySavedOrDefaultPosition();
         if (App.Session.ShowTaskbarSpeedOverlay)
         {
             _speedOverlay.Activate();
@@ -88,6 +92,8 @@ public sealed partial class MainWindow : Window, IDisposable
         App.Session.ThemeChanged -= OnThemeChanged;
         App.Session.TelemetryUpdated -= OnTelemetryUpdated;
         App.Session.TaskbarSpeedOverlayChanged -= OnTaskbarSpeedOverlayChanged;
+        App.Session.SpeedOverlayLockChanged -= OnSpeedOverlayLockChanged;
+        App.Session.SpeedOverlayResetRequested -= OnSpeedOverlayResetRequested;
         _trayIcon.Dispose();
         _speedOverlay.Close();
     }
@@ -112,7 +118,7 @@ public sealed partial class MainWindow : Window, IDisposable
         {
             if (visible)
             {
-                _speedOverlay.PositionNearTaskbarRight();
+                _speedOverlay.ApplySavedOrDefaultPosition();
                 _speedOverlay.AppWindow.Show();
             }
             else
@@ -120,6 +126,16 @@ public sealed partial class MainWindow : Window, IDisposable
                 _speedOverlay.AppWindow.Hide();
             }
         });
+    }
+
+    private void OnSpeedOverlayLockChanged(object? sender, bool locked)
+    {
+        DispatcherQueue.TryEnqueue(() => _speedOverlay.SetLocked(locked));
+    }
+
+    private void OnSpeedOverlayResetRequested(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() => _speedOverlay.PositionNearTaskbarRight());
     }
 
     private void OnTelemetryUpdated(object? sender, EventArgs e)
