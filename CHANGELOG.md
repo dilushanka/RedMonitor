@@ -5,6 +5,20 @@ All notable changes to RedMonitor will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-03
+
+### Added
+- **Incremental auto-updates**: enable background downloads in **Settings**; releases can publish an
+  `update-manifest.json` with per-version delta ZIPs so only changed files are downloaded.
+  Downloads are SHA-256 verified, with automatic fallback to the full installer.
+- **Update controls on the About page**: check, download, verify, and restart to install without
+  leaving the app.
+- **Network speed privacy**: hide live speed numbers across the dashboard, traffic monitor, tray
+  tooltip, and floating widget, then preview them for 10 seconds on demand.
+
+### Changed
+- Update checker now identifies the release tag directly and reports richer, localized status text.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

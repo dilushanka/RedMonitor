@@ -9,6 +9,10 @@ public partial class App : Application
 
     public static AppSessionService Session { get; } = new();
 
+    public static AppUpdateService Updates { get; } = new();
+
+    public static MainWindow? MainWindow { get; private set; }
+
     public App()
     {
         InitializeComponent();
@@ -32,6 +36,15 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _mainWindow = new MainWindow();
+        MainWindow = (MainWindow)_mainWindow;
         _mainWindow.Activate();
+    }
+
+    /// <summary>
+    /// Closes the app so a downloaded update can replace the running files.
+    /// </summary>
+    public static void ShutdownForUpdate()
+    {
+        MainWindow?.AllowExitAndClose();
     }
 }

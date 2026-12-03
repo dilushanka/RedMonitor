@@ -34,12 +34,23 @@
             VerticalAlignment="Center"
             SelectionChanged="AdapterComboBox_SelectionChanged" />
 
-        <Button
-            x:Name="ReconnectButton"
-            Grid.Column="2"
-            Content="Refresh"
-            VerticalAlignment="Center"
-            Click="ReconnectButton_Click" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button
+              x:Name="PreviewSpeedsButton"
+              Visibility="Collapsed"
+              Click="PreviewSpeedsButton_Click"
+              ToolTipService.ToolTip="Reveal live network speeds for 10 seconds">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon Glyph="&#xE7B3;" FontSize="12" />
+              <TextBlock x:Name="PreviewSpeedsButtonText" Text="Preview speeds" FontSize="12" />
+            </StackPanel>
+          </Button>
+          <Button
+              x:Name="ReconnectButton"
+              Content="Refresh"
+              VerticalAlignment="Center"
+              Click="ReconnectButton_Click" />
+        </StackPanel>
       </Grid>
 
       <!-- Service Offline Banner -->

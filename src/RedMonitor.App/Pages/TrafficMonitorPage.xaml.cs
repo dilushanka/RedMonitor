@@ -41,13 +41,14 @@ public sealed partial class TrafficMonitorPage : Page
         }
 
         EmptyHintText.Visibility = snap.IsEtwActive ? Visibility.Collapsed : Visibility.Visible;
+        bool maskSpeeds = App.Session.HideNetworkSpeeds;
         ObservableCollectionSync.SyncByKey(
             _processRates,
             snap.TopProcesses,
             item => (item.ProcessId, item.RawProcessName),
             dto => (dto.ProcessId, dto.ProcessName),
-            (item, dto) => item.Update(dto),
-            dto => new ProcessRateItem(dto));
+            (item, dto) => item.Update(dto, maskSpeeds),
+            dto => new ProcessRateItem(dto, maskSpeeds));
     }
 
     private sealed class ProcessRateItem : ObservableObject
@@ -66,20 +67,20 @@ public sealed partial class TrafficMonitorPage : Page
         public string DownSpeedDisplay { get => _downSpeedDisplay; private set => SetField(ref _downSpeedDisplay, value); }
         public string UpSpeedDisplay { get => _upSpeedDisplay; private set => SetField(ref _upSpeedDisplay, value); }
 
-        public ProcessRateItem(ProcessRateDto dto)
+        public ProcessRateItem(ProcessRateDto dto, bool maskSpeeds)
         {
             ProcessId = dto.ProcessId;
             RawProcessName = dto.ProcessName;
-            Update(dto);
+            Update(dto, maskSpeeds);
         }
 
-        public void Update(ProcessRateDto dto)
+        public void Update(ProcessRateDto dto, bool maskSpeeds)
         {
             ProcessName = dto.IncludesEstimated ? $"{dto.ProcessName} [est]" : dto.ProcessName;
             ExecutablePath = dto.ExecutablePath ?? "(System / Path unavailable)";
             PidDisplay = $"PID {dto.ProcessId}";
-            DownSpeedDisplay = ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond);
-            UpSpeedDisplay = ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond);
+            DownSpeedDisplay = maskSpeeds ? "•••" : ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond);
+            UpSpeedDisplay = maskSpeeds ? "•••" : ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond);
         }
     }
 }

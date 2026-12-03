@@ -17,6 +17,7 @@ public sealed partial class DashboardPage : Page
 {
     private static readonly SolidColorBrush OnlineBrush = new(Color.FromArgb(255, 16, 185, 129));
     private static readonly SolidColorBrush OfflineBrush = new(Color.FromArgb(255, 239, 68, 68));
+    private const string MaskedSpeed = "•••";
 
     private readonly DispatcherTimer _pollTimer;
     private readonly ObservableCollection<TopAppItem> _topApps = [];
@@ -25,6 +26,7 @@ public sealed partial class DashboardPage : Page
     private string _viewMode = "graph";
     private bool _updatingAdapters;
     private int _pollTick;
+    private DateTime _speedPreviewUntil = DateTime.MinValue;
 
     public DashboardPage()
     {
@@ -76,12 +78,20 @@ public sealed partial class DashboardPage : Page
 
     private async Task RefreshUiAsync()
     {
+        UpdateSpeedPrivacyControls();
+
         if (!App.Session.IsServiceConnected || App.Session.LatestSnapshot is null)
         {
             StatusDot.Background = OfflineBrush;
             ServiceStatusText.Text = "Service Offline";
             ServiceMetricsText.Text = string.Empty;
             ServiceOfflineBar.IsOpen = true;
+            if (SpeedsMasked)
+            {
+                DownloadSpeedText.Text = MaskedSpeed;
+                UploadSpeedText.Text = MaskedSpeed;
+            }
+
             return;
         }
 
@@ -102,9 +112,10 @@ public sealed partial class DashboardPage : Page
         UpdateAdapterList(snap.Adapters);
         UpdateSelectedAdapterDetail(snap.Adapters);
 
+        bool masked = SpeedsMasked;
         (double downBps, double upBps) = App.Session.GetSelectedSpeeds(snap);
-        DownloadSpeedText.Text = ByteFormatter.FormatSpeed(downBps);
-        UploadSpeedText.Text = ByteFormatter.FormatSpeed(upBps);
+        DownloadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(downBps);
+        UploadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(upBps);
 
         ulong todayTotal = snap.UsageTotals.TodayInboundBytes + snap.UsageTotals.TodayOutboundBytes;
         ulong monthTotal = snap.UsageTotals.MonthInboundBytes + snap.UsageTotals.MonthOutboundBytes;
@@ -121,7 +132,7 @@ public sealed partial class DashboardPage : Page
 
         WindowLoadResult windowData = await LoadWindowPointsAsync(snap);
         TrafficGraph.SetData(windowData.Points);
-        UpdateGraphAndPeakMetrics(windowData.Points, snap.UsageTotals);
+        UpdateGraphAndPeakMetrics(windowData.Points, snap.UsageTotals, masked);
         TrafficStatsBar.Update(
             windowData.WindowDownBytes,
             windowData.WindowUpBytes,
@@ -130,10 +141,39 @@ public sealed partial class DashboardPage : Page
             windowData.WanDownBytes,
             windowData.WanUpBytes,
             windowData.LanDownBytes,
-            windowData.LanUpBytes);
+            windowData.LanUpBytes,
+            masked);
 
-        UpdateTopAppsPanel(snap);
-        UpdateAdaptersPanel(snap.Adapters);
+        UpdateTopAppsPanel(snap, masked);
+        UpdateAdaptersPanel(snap.Adapters, masked);
+    }
+
+    private bool SpeedsMasked => App.Session.HideNetworkSpeeds && DateTime.UtcNow >= _speedPreviewUntil;
+
+    private void UpdateSpeedPrivacyControls()
+    {
+        PreviewSpeedsButton.Visibility = App.Session.HideNetworkSpeeds
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        PreviewSpeedsButtonText.Text = SpeedsMasked ? "Preview speeds" : "Hide preview";
+    }
+
+    private void PreviewSpeedsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _speedPreviewUntil = SpeedsMasked
+            ? DateTime.UtcNow.AddSeconds(10)
+            : DateTime.MinValue;
+
+        UpdateSpeedPrivacyControls();
+        if (App.Session.LatestSnapshot is not null)
+        {
+            _ = RefreshUiAsync();
+        }
+
+        if (_viewMode != "graph")
+        {
+            _ = RefreshBreakdownAndMapAsync();
+        }
     }
 
     private sealed record WindowLoadResult(
@@ -210,7 +250,7 @@ public sealed partial class DashboardPage : Page
         return new WindowLoadResult(aggregated, totalDown, totalUp, wanDown, wanUp, lanBucketDown, lanBucketUp);
     }
 
-    private void UpdateGraphAndPeakMetrics(IReadOnlyList<GraphDataPoint> points, UsageTotals totals)
+    private void UpdateGraphAndPeakMetrics(IReadOnlyList<GraphDataPoint> points, UsageTotals totals, bool maskSpeeds)
     {
         double peakDown = 0;
         double peakUp = 0;
@@ -228,12 +268,18 @@ public sealed partial class DashboardPage : Page
         double avgDown = points.Count > 0 ? sumDown / points.Count : 0;
         double avgUp = points.Count > 0 ? sumUp / points.Count : 0;
 
-        PeakDownText.Text = $"Peak: {ByteFormatter.FormatSpeed(peakDown)} · Total: {ByteFormatter.FormatBytes(totals.TotalInboundBytes)}";
-        PeakUpText.Text = $"Peak: {ByteFormatter.FormatSpeed(peakUp)} · Total: {ByteFormatter.FormatBytes(totals.TotalOutboundBytes)}";
-        GraphSummaryText.Text = $"Avg ↓ {ByteFormatter.FormatSpeed(avgDown)} · Avg ↑ {ByteFormatter.FormatSpeed(avgUp)} · {points.Count} pts";
+        PeakDownText.Text = maskSpeeds
+            ? $"Peak: {MaskedSpeed} · Total: {ByteFormatter.FormatBytes(totals.TotalInboundBytes)}"
+            : $"Peak: {ByteFormatter.FormatSpeed(peakDown)} · Total: {ByteFormatter.FormatBytes(totals.TotalInboundBytes)}";
+        PeakUpText.Text = maskSpeeds
+            ? $"Peak: {MaskedSpeed} · Total: {ByteFormatter.FormatBytes(totals.TotalOutboundBytes)}"
+            : $"Peak: {ByteFormatter.FormatSpeed(peakUp)} · Total: {ByteFormatter.FormatBytes(totals.TotalOutboundBytes)}";
+        GraphSummaryText.Text = maskSpeeds
+            ? $"Avg ↓ {MaskedSpeed} · Avg ↑ {MaskedSpeed} · {points.Count} pts"
+            : $"Avg ↓ {ByteFormatter.FormatSpeed(avgDown)} · Avg ↑ {ByteFormatter.FormatSpeed(avgUp)} · {points.Count} pts";
     }
 
-    private void UpdateTopAppsPanel(LiveSnapshotDto snap)
+    private void UpdateTopAppsPanel(LiveSnapshotDto snap, bool maskSpeeds)
     {
         EtwModeHintText.Text = snap.IsEtwActive ? "ETW Live Attribution" : "ETW Inactive (Run service elevated)";
 
@@ -253,11 +299,11 @@ public sealed partial class DashboardPage : Page
             top,
             item => (item.ProcessId, item.ProcessName),
             dto => (dto.ProcessId, dto.ProcessName),
-            (item, dto) => item.Update(dto, maxTotal),
-            dto => new TopAppItem(dto, maxTotal));
+            (item, dto) => item.Update(dto, maxTotal, maskSpeeds),
+            dto => new TopAppItem(dto, maxTotal, maskSpeeds));
     }
 
-    private void UpdateAdaptersPanel(IReadOnlyList<AdapterRateDto> adapters)
+    private void UpdateAdaptersPanel(IReadOnlyList<AdapterRateDto> adapters, bool maskSpeeds)
     {
         List<AdapterRateDto> active = adapters
             .Where(a => a.Adapter.Status == AdapterOperationalStatus.Up && a.Adapter.Kind != AdapterKind.Loopback)
@@ -270,8 +316,8 @@ public sealed partial class DashboardPage : Page
             active,
             item => item.InterfaceLuid,
             dto => dto.Adapter.InterfaceLuid,
-            (item, dto) => item.Update(dto),
-            dto => new AdapterPanelItem(dto));
+            (item, dto) => item.Update(dto, maskSpeeds),
+            dto => new AdapterPanelItem(dto, maskSpeeds));
     }
 
     private async Task RefreshRecentAlertsAsync()
@@ -431,9 +477,14 @@ public sealed partial class DashboardPage : Page
         // Apps column (prefer live ETW rates, fallback to connection counts)
         if (snap is not null && snap.TopProcesses.Count > 0)
         {
+            bool maskSpeeds = SpeedsMasked;
             BreakdownAppsList.ItemsSource = snap.TopProcesses
                 .Take(12)
-                .Select(p => new BreakdownItem(p.ProcessName, ByteFormatter.FormatSpeed(p.DownloadBytesPerSecond + p.UploadBytesPerSecond)))
+                .Select(p => new BreakdownItem(
+                    p.ProcessName,
+                    maskSpeeds
+                        ? MaskedSpeed
+                        : ByteFormatter.FormatSpeed(p.DownloadBytesPerSecond + p.UploadBytesPerSecond)))
                 .ToList();
         }
         else
@@ -539,19 +590,19 @@ public sealed partial class DashboardPage : Page
         public string UpDisplay { get => _upDisplay; private set => SetField(ref _upDisplay, value); }
         public double RelativePercent { get => _relativePercent; private set => SetField(ref _relativePercent, value); }
 
-        public TopAppItem(ProcessRateDto dto, double maxTotal)
+        public TopAppItem(ProcessRateDto dto, double maxTotal, bool maskSpeeds)
         {
             ProcessId = dto.ProcessId;
             ProcessName = dto.ProcessName;
-            Update(dto, maxTotal);
+            Update(dto, maxTotal, maskSpeeds);
         }
 
-        public void Update(ProcessRateDto dto, double maxTotal)
+        public void Update(ProcessRateDto dto, double maxTotal, bool maskSpeeds)
         {
             string est = dto.IncludesEstimated ? " [est]" : string.Empty;
             NameDisplay = $"{dto.ProcessName} ({dto.ProcessId}){est}";
-            DownDisplay = $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
-            UpDisplay = $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
+            DownDisplay = maskSpeeds ? $"↓ {MaskedSpeed}" : $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
+            UpDisplay = maskSpeeds ? $"↑ {MaskedSpeed}" : $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
             RelativePercent = Math.Clamp(((dto.DownloadBytesPerSecond + dto.UploadBytesPerSecond) / maxTotal) * 100.0, 2.0, 100.0);
         }
     }
@@ -569,18 +620,18 @@ public sealed partial class DashboardPage : Page
         public string DownDisplay { get => _downDisplay; private set => SetField(ref _downDisplay, value); }
         public string UpDisplay { get => _upDisplay; private set => SetField(ref _upDisplay, value); }
 
-        public AdapterPanelItem(AdapterRateDto dto)
+        public AdapterPanelItem(AdapterRateDto dto, bool maskSpeeds)
         {
             InterfaceLuid = dto.Adapter.InterfaceLuid;
-            Update(dto);
+            Update(dto, maskSpeeds);
         }
 
-        public void Update(AdapterRateDto dto)
+        public void Update(AdapterRateDto dto, bool maskSpeeds)
         {
             Name = dto.Adapter.Name;
             Subtitle = $"{dto.Adapter.Kind} · {(dto.Adapter.IsVirtual ? "Virtual" : "Physical")}";
-            DownDisplay = $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
-            UpDisplay = $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
+            DownDisplay = maskSpeeds ? $"↓ {MaskedSpeed}" : $"↓ {ByteFormatter.FormatSpeed(dto.DownloadBytesPerSecond)}";
+            UpDisplay = maskSpeeds ? $"↑ {MaskedSpeed}" : $"↑ {ByteFormatter.FormatSpeed(dto.UploadBytesPerSecond)}";
         }
     }
 

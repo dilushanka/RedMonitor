@@ -19,8 +19,11 @@
 
         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
           <Button x:Name="CheckUpdatesButton" Content="Check for Updates" Style="{StaticResource AccentButtonStyle}" Click="CheckUpdatesButton_Click" />
-          <HyperlinkButton x:Name="DownloadUpdateLink" Content="Download Latest Release" Visibility="Collapsed" />
+          <Button x:Name="DownloadUpdateButton" Content="Download Update" Visibility="Collapsed" Click="DownloadUpdateButton_Click" />
+          <Button x:Name="InstallUpdateButton" Content="Restart &amp; Install" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" Click="InstallUpdateButton_Click" />
+          <HyperlinkButton x:Name="DownloadUpdateLink" Content="View Release" Visibility="Collapsed" />
         </StackPanel>
+        <ProgressBar x:Name="UpdateProgressBar" Minimum="0" Maximum="100" Visibility="Collapsed" />
         <InfoBar x:Name="UpdateInfoBar" IsOpen="False" Severity="Informational" />
       </StackPanel>
     </Border>

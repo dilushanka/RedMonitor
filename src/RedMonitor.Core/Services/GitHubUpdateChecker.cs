@@ -11,7 +11,8 @@ public sealed record UpdateCheckResult(
     string? LatestVersion,
     string? ReleaseUrl,
     string? InstallerDownloadUrl,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    string? TagName = null);
 
 /// <summary>
 /// Checks GitHub Releases for newer versions of RedMonitor.
@@ -49,7 +50,8 @@ public sealed class GitHubUpdateChecker
                 LatestVersion: null,
                 ReleaseUrl: $"{RepositoryUrl}/releases",
                 InstallerDownloadUrl: null,
-                ErrorMessage: ex.Message);
+                ErrorMessage: ex.Message,
+                TagName: null);
         }
     }
 
@@ -86,7 +88,8 @@ public sealed class GitHubUpdateChecker
                 LatestVersion: tagName,
                 ReleaseUrl: htmlUrl,
                 InstallerDownloadUrl: installerUrl,
-                ErrorMessage: "Could not parse release version tag.");
+                ErrorMessage: "Could not parse release version tag.",
+                TagName: tagName);
         }
 
         bool isNewer = latestVersion > NormalizeVersion(currentVersion);
@@ -96,7 +99,8 @@ public sealed class GitHubUpdateChecker
             LatestVersion: FormatVersion(latestVersion),
             ReleaseUrl: htmlUrl,
             InstallerDownloadUrl: installerUrl,
-            ErrorMessage: null);
+            ErrorMessage: null,
+            TagName: tagName);
     }
 
     internal static bool TryParseVersion(string? tag, [NotNullWhen(true)] out Version? version)
@@ -132,7 +136,8 @@ public sealed class GitHubUpdateChecker
     private static async Task<string> DefaultFetchJsonAsync(string url, CancellationToken cancellationToken)
     {
         using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(10) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("RedMonitor", "0.1.0"));
+        string agentVersion = typeof(GitHubUpdateChecker).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("RedMonitor", agentVersion));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
         using HttpResponseMessage response = await client.GetAsync(url, cancellationToken).ConfigureAwait(false);

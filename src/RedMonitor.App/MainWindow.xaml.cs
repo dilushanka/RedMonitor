@@ -69,6 +69,20 @@ public sealed partial class MainWindow : Window, IDisposable
         _backgroundPollTimer.Start();
 
         ContentFrame.Navigate(typeof(DashboardPage));
+
+        if (App.Session.AutoDownloadUpdates)
+        {
+            _ = App.Updates.CheckAndAutoDownloadAsync();
+        }
+    }
+
+    /// <summary>
+    /// Allows the window to close even when minimize-to-tray is enabled (used before applying an update).
+    /// </summary>
+    public void AllowExitAndClose()
+    {
+        _allowExit = true;
+        Close();
     }
 
     private void RestoreFromTray()
@@ -148,7 +162,9 @@ public sealed partial class MainWindow : Window, IDisposable
         }
 
         (double downBps, double upBps) = App.Session.GetSelectedSpeeds(snap);
-        _trayIcon.UpdateTooltip($"RedMonitor\n↓ {ByteFormatter.FormatSpeed(downBps)} | ↑ {ByteFormatter.FormatSpeed(upBps)}");
+        _trayIcon.UpdateTooltip(App.Session.HideNetworkSpeeds
+            ? "RedMonitor\nNetwork speeds hidden"
+            : $"RedMonitor\n↓ {ByteFormatter.FormatSpeed(downBps)} | ↑ {ByteFormatter.FormatSpeed(upBps)}");
         _speedOverlay.UpdateSpeeds(downBps, upBps);
     }
 

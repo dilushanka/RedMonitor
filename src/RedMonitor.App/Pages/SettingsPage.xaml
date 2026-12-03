@@ -25,10 +25,24 @@
           <ToggleSwitch x:Name="StartWithWindowsToggle" Header="Start RedMonitor UI with Windows" Toggled="StartWithWindowsToggle_Toggled" />
           <ToggleSwitch x:Name="MinimizeToTrayToggle" Header="Minimize to system tray icon on close (background service keeps monitoring)" Toggled="MinimizeToTrayToggle_Toggled" />
           <ToggleSwitch x:Name="ShowTaskbarSpeedToggle" Header="Show live network speed widget on taskbar right side" Toggled="ShowTaskbarSpeedToggle_Toggled" />
+          <ToggleSwitch x:Name="HideNetworkSpeedsToggle" Header="Hide network speed numbers (preview from the dashboard or widget menu)" Toggled="HideNetworkSpeedsToggle_Toggled" />
           <StackPanel Orientation="Horizontal" Spacing="16">
             <ToggleSwitch x:Name="LockSpeedOverlayToggle" Header="Lock floating speed widget position" Toggled="LockSpeedOverlayToggle_Toggled" />
             <Button Content="Reset Widget Position" VerticalAlignment="Bottom" Margin="0,0,0,4" Click="ResetSpeedOverlayPosButton_Click" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="Updates" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock Text="Updates download in the background when enabled. When the release publishes a delta package, only changed files are downloaded instead of the full installer." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="13" TextWrapping="Wrap" />
+          <ToggleSwitch x:Name="AutoDownloadUpdatesToggle" Header="Automatically download updates in the background" Toggled="AutoDownloadUpdatesToggle_Toggled" />
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button x:Name="CheckUpdatesNowButton" Content="Check Now" Click="CheckUpdatesNowButton_Click" />
+            <ProgressBar x:Name="UpdateCheckProgressBar" Width="220" Minimum="0" Maximum="100" Visibility="Collapsed" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock x:Name="UpdateStatusText" Text="No update check has run yet." Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
 

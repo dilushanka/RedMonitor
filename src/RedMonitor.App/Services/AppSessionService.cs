@@ -47,6 +47,10 @@ public sealed class AppSessionService
 
     public bool GeoIpEnabled { get; set; }
 
+    public bool AutoDownloadUpdates { get; private set; }
+
+    public bool HideNetworkSpeeds { get; private set; }
+
     public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Default;
 
     public event EventHandler? TelemetryUpdated;
@@ -58,6 +62,10 @@ public sealed class AppSessionService
     public event EventHandler<bool>? SpeedOverlayLockChanged;
 
     public event EventHandler? SpeedOverlayResetRequested;
+
+    public event EventHandler<bool>? AutoDownloadUpdatesChanged;
+
+    public event EventHandler<bool>? NetworkSpeedVisibilityChanged;
 
     public AppSessionService()
     {
@@ -80,6 +88,30 @@ public sealed class AppSessionService
         IsSpeedOverlayLocked = locked;
         SaveOverlaySettings();
         SpeedOverlayLockChanged?.Invoke(this, locked);
+    }
+
+    public void SetAutoDownloadUpdates(bool enabled)
+    {
+        if (AutoDownloadUpdates == enabled)
+        {
+            return;
+        }
+
+        AutoDownloadUpdates = enabled;
+        SaveOverlaySettings();
+        AutoDownloadUpdatesChanged?.Invoke(this, enabled);
+    }
+
+    public void SetHideNetworkSpeeds(bool hidden)
+    {
+        if (HideNetworkSpeeds == hidden)
+        {
+            return;
+        }
+
+        HideNetworkSpeeds = hidden;
+        SaveOverlaySettings();
+        NetworkSpeedVisibilityChanged?.Invoke(this, hidden);
     }
 
     public void SaveSpeedOverlayPosition(int x, int y)
@@ -113,6 +145,8 @@ public sealed class AppSessionService
                 IsSpeedOverlayLocked = data.IsLocked;
                 SpeedOverlayX = data.X;
                 SpeedOverlayY = data.Y;
+                AutoDownloadUpdates = data.AutoDownloadUpdates;
+                HideNetworkSpeeds = data.HideNetworkSpeeds;
             }
         }
         catch (Exception)
@@ -131,7 +165,12 @@ public sealed class AppSessionService
                 Directory.CreateDirectory(dir);
             }
 
-            OverlaySettingsData data = new(IsSpeedOverlayLocked, SpeedOverlayX, SpeedOverlayY);
+            OverlaySettingsData data = new(
+                IsSpeedOverlayLocked,
+                SpeedOverlayX,
+                SpeedOverlayY,
+                AutoDownloadUpdates,
+                HideNetworkSpeeds);
             File.WriteAllText(OverlaySettingsPath, JsonSerializer.Serialize(data));
         }
         catch (Exception)
@@ -140,7 +179,12 @@ public sealed class AppSessionService
         }
     }
 
-    private sealed record OverlaySettingsData(bool IsLocked, int? X, int? Y);
+    private sealed record OverlaySettingsData(
+        bool IsLocked,
+        int? X,
+        int? Y,
+        bool AutoDownloadUpdates = false,
+        bool HideNetworkSpeeds = false);
 
     public void SetTheme(ElementTheme theme)
     {

@@ -35,7 +35,10 @@
   - Background `RedMonitorService` (`LocalSystem`) collects telemetry even when the UI is closed and persists time-bucketed data to local SQLite (WAL mode) with CSV/JSON export and online backup.
   - Zero cloud accounts, zero remote telemetry, and optional GeoIP disabled by default (never querying private/LAN/loopback IPs).
 - **Built-In GitHub Update Checker**:
-  - Check for newer releases directly from **About RedMonitor** (`https://github.com/dilushanka/RedMonitor`).
+  - Check for newer releases directly from **About RedMonitor**, or enable background auto-download in **Settings**.
+  - Delta packages download only changed files when a release publishes them, falling back to the full installer otherwise. All downloads are SHA-256 verified.
+- **Privacy Controls**:
+  - Hide live network speed numbers everywhere (dashboard, tray tooltip, floating widget) and preview them for 10 seconds on demand.
 
 ---
 
@@ -57,6 +60,7 @@ installer/
 scripts/
   publish-release.ps1   Self-contained win-x64 release publisher
   build-installer.ps1   Publishes Release binaries and compiles Setup .exe
+  build-update-package.ps1 Creates a delta ZIP + update-manifest.json for GitHub Releases
   install-service.ps1   Registers & starts RedMonitorService (LocalSystem)
   uninstall-service.ps1 Stops & removes RedMonitorService
 docs/
@@ -70,7 +74,7 @@ docs/
 
 - **OS**: Windows 10 (1809 / build 17763 or later) or Windows 11 (x64)
 - **SDK**: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (pinned via `global.json`)
-- **Installer (optional)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (to compile `RedMonitor-Setup-0.1.0-x64.exe`)
+- **Installer (optional)**: [Inno Setup 6](https://jrsoftware.org/isinfo.php) (to compile `RedMonitor-Setup-0.2.1-x64.exe`)
 
 ---
 
@@ -98,7 +102,29 @@ dotnet test RedMonitor.slnx --no-build -c Release
 ```powershell
 .\scripts\build-installer.ps1
 ```
-Output: `artifacts\installer\RedMonitor-Setup-0.1.0-x64.exe`
+Output: `artifacts\installer\RedMonitor-Setup-0.2.1-x64.exe`
+
+### Building an Incremental Update Package
+
+The app prefers a `update-manifest.json` asset published with a GitHub release. When the manifest
+contains a delta matching the installed version, only changed files are downloaded.
+
+```powershell
+# Publish the new build, then compare it with the previously released folder.
+.\scripts\publish-release.ps1
+
+.\scripts\build-update-package.ps1 `
+  -FromVersion 0.2.0 `
+  -PreviousReleaseRoot C:\path\to\previous\release
+```
+
+Outputs:
+
+- `artifacts\updates\RedMonitor-0.2.0-to-0.2.1-delta.zip`
+- `artifacts\updates\update-manifest.json`
+
+Upload both files (plus the full installer) to the matching GitHub release. Re-running the script
+for additional source versions merges their deltas into the same manifest.
 
 ---
 

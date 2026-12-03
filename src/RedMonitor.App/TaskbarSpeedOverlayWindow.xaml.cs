@@ -28,12 +28,28 @@ public sealed partial class TaskbarSpeedOverlayWindow : Window
     private bool _dragMoved;
     private NativePoint _dragStartCursor;
     private PointInt32 _dragStartWindowPos;
+    private readonly DispatcherTimer _previewTimer;
+    private DateTime _previewUntil = DateTime.MinValue;
+    private double _lastDownloadBps;
+    private double _lastUploadBps;
 
     public event EventHandler? OpenMainWindowRequested;
 
     public TaskbarSpeedOverlayWindow()
     {
         InitializeComponent();
+
+        _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _previewTimer.Tick += (_, _) =>
+        {
+            if (DateTime.UtcNow < _previewUntil)
+            {
+                return;
+            }
+
+            _previewTimer.Stop();
+            UpdateSpeeds(_lastDownloadBps, _lastUploadBps);
+        };
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -126,10 +142,14 @@ public sealed partial class TaskbarSpeedOverlayWindow : Window
 
     public void UpdateSpeeds(double downloadBytesPerSec, double uploadBytesPerSec)
     {
+        _lastDownloadBps = downloadBytesPerSec;
+        _lastUploadBps = uploadBytesPerSec;
+        bool masked = App.Session.HideNetworkSpeeds && DateTime.UtcNow >= _previewUntil;
+
         DispatcherQueue.TryEnqueue(() =>
         {
-            DownText.Text = $"↓ {ByteFormatter.FormatSpeed(downloadBytesPerSec)}";
-            UpText.Text = $"↑ {ByteFormatter.FormatSpeed(uploadBytesPerSec)}";
+            DownText.Text = masked ? "↓ •••" : $"↓ {ByteFormatter.FormatSpeed(downloadBytesPerSec)}";
+            UpText.Text = masked ? "↑ •••" : $"↑ {ByteFormatter.FormatSpeed(uploadBytesPerSec)}";
         });
     }
 
@@ -161,6 +181,27 @@ public sealed partial class TaskbarSpeedOverlayWindow : Window
     private void HideMenuItem_Click(object sender, RoutedEventArgs e)
     {
         App.Session.SetTaskbarSpeedOverlay(false);
+    }
+
+    private void OverlayContextMenu_Opening(object sender, object e)
+    {
+        HideSpeedsMenuItem.Text = App.Session.HideNetworkSpeeds
+            ? "Show Network Speeds"
+            : "Hide Network Speeds";
+        PreviewSpeedsMenuItem.IsEnabled = App.Session.HideNetworkSpeeds;
+    }
+
+    private void PreviewSpeedsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        _previewUntil = DateTime.UtcNow.AddSeconds(10);
+        _previewTimer.Start();
+        UpdateSpeeds(_lastDownloadBps, _lastUploadBps);
+    }
+
+    private void HideSpeedsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        App.Session.SetHideNetworkSpeeds(!App.Session.HideNetworkSpeeds);
+        UpdateSpeeds(_lastDownloadBps, _lastUploadBps);
     }
 
     private void RootBorder_PointerPressed(object sender, PointerRoutedEventArgs e)

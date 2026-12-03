@@ -1,70 +1,137 @@
-using System.Reflection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using RedMonitor.App.Services;
 using RedMonitor.Core.Services;
 
 namespace RedMonitor.App.Pages;
 
 public sealed partial class AboutPage : Page
 {
-    private readonly GitHubUpdateChecker _updateChecker = new();
-
     public AboutPage()
     {
         InitializeComponent();
-        Version v = GetCurrentVersion();
+        Version v = App.Updates.CurrentVersion;
         VersionText.Text = $"v{v.Major}.{v.Minor}.{v.Build}";
+        RenderUpdateState();
+
+        Loaded += AboutPage_Loaded;
+        Unloaded += AboutPage_Unloaded;
+    }
+
+    private void AboutPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        App.Updates.StateChanged += OnUpdateStateChanged;
+        RenderUpdateState();
+    }
+
+    private void AboutPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        App.Updates.StateChanged -= OnUpdateStateChanged;
+    }
+
+    private void OnUpdateStateChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(RenderUpdateState);
     }
 
     private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
         DownloadUpdateLink.Visibility = Visibility.Collapsed;
-        UpdateInfoBar.Severity = InfoBarSeverity.Informational;
-        UpdateInfoBar.Title = "Checking GitHub Releases...";
-        UpdateInfoBar.Message = GitHubUpdateChecker.RepositoryUrl;
-        UpdateInfoBar.IsOpen = true;
 
         try
         {
-            UpdateCheckResult result = await _updateChecker.CheckForUpdatesAsync(GetCurrentVersion());
-
-            if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+            if (App.Session.AutoDownloadUpdates)
             {
-                UpdateInfoBar.Severity = InfoBarSeverity.Warning;
-                UpdateInfoBar.Title = "Update check failed";
-                UpdateInfoBar.Message = result.ErrorMessage;
-                return;
-            }
-
-            if (result.UpdateAvailable)
-            {
-                UpdateInfoBar.Severity = InfoBarSeverity.Success;
-                UpdateInfoBar.Title = $"Update available: v{result.LatestVersion}";
-                UpdateInfoBar.Message = $"You are running v{result.CurrentVersion}. Download the latest installer from GitHub.";
-                string targetUrl = result.InstallerDownloadUrl ?? result.ReleaseUrl ?? $"{GitHubUpdateChecker.RepositoryUrl}/releases";
-                if (Uri.TryCreate(targetUrl, UriKind.Absolute, out Uri? uri))
-                {
-                    DownloadUpdateLink.NavigateUri = uri;
-                    DownloadUpdateLink.Visibility = Visibility.Visible;
-                }
+                await App.Updates.CheckAndAutoDownloadAsync();
             }
             else
             {
-                UpdateInfoBar.Severity = InfoBarSeverity.Success;
-                UpdateInfoBar.Title = "You are up to date";
-                UpdateInfoBar.Message = $"RedMonitor v{result.CurrentVersion} is the latest release.";
+                await App.Updates.CheckAsync();
             }
         }
         finally
         {
             CheckUpdatesButton.IsEnabled = true;
+            RenderUpdateState();
         }
     }
 
-    private static Version GetCurrentVersion()
+    private async void DownloadUpdateButton_Click(object sender, RoutedEventArgs e)
     {
-        Version? v = Assembly.GetExecutingAssembly().GetName().Version;
-        return v is null ? new Version(0, 1, 0) : new Version(Math.Max(0, v.Major), Math.Max(0, v.Minor), Math.Max(0, v.Build));
+        DownloadUpdateButton.IsEnabled = false;
+        await App.Updates.DownloadAsync();
+        RenderUpdateState();
+    }
+
+    private async void InstallUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        InstallUpdateButton.IsEnabled = false;
+        if (await App.Updates.ApplyAsync())
+        {
+            App.ShutdownForUpdate();
+        }
+        else
+        {
+            InstallUpdateButton.IsEnabled = true;
+            RenderUpdateState();
+        }
+    }
+
+    private void RenderUpdateState()
+    {
+        double progress = Math.Clamp(App.Updates.Progress * 100, 0, 100);
+        UpdateProgressBar.Value = progress;
+        UpdateProgressBar.Visibility = App.Updates.State == AppUpdateState.Downloading
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        bool hasCandidate = App.Updates.State == AppUpdateState.Available ||
+            (App.Updates.State == AppUpdateState.Failed && !string.IsNullOrWhiteSpace(App.Updates.LatestVersion));
+        DownloadUpdateButton.Visibility = hasCandidate
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        DownloadUpdateButton.IsEnabled = hasCandidate;
+        InstallUpdateButton.Visibility = App.Updates.State == AppUpdateState.Ready
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        UpdateInfoBar.Severity = App.Updates.State switch
+        {
+            AppUpdateState.Failed => InfoBarSeverity.Warning,
+            AppUpdateState.Checking or AppUpdateState.Downloading => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Success
+        };
+
+        UpdateInfoBar.Title = App.Updates.State switch
+        {
+            AppUpdateState.Checking => "Checking GitHub Releases…",
+            AppUpdateState.UpToDate => "You are up to date",
+            AppUpdateState.Available => $"Update available: v{App.Updates.LatestVersion}",
+            AppUpdateState.Downloading => $"Downloading update v{App.Updates.LatestVersion}…",
+            AppUpdateState.Ready => $"Update v{App.Updates.LatestVersion} ready",
+            AppUpdateState.Failed => "Update check failed",
+            _ => "Updates"
+        };
+
+        UpdateInfoBar.Message = App.Updates.State switch
+        {
+            AppUpdateState.Downloading => $"{progress:F0}% complete",
+            _ => App.Updates.Message ?? "Check GitHub Releases for the latest RedMonitor build."
+        };
+
+        UpdateInfoBar.IsOpen = App.Updates.State != AppUpdateState.Idle;
+
+        string targetUrl = App.Updates.ReleaseUrl ?? $"{GitHubUpdateChecker.RepositoryUrl}/releases";
+        bool showLink = App.Updates.State is AppUpdateState.Available or AppUpdateState.Ready;
+        if (showLink && Uri.TryCreate(targetUrl, UriKind.Absolute, out Uri? uri))
+        {
+            DownloadUpdateLink.NavigateUri = uri;
+            DownloadUpdateLink.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DownloadUpdateLink.Visibility = Visibility.Collapsed;
+        }
     }
 }

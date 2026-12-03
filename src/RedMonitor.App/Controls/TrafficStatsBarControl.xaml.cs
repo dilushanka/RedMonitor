@@ -35,14 +35,15 @@ public sealed partial class TrafficStatsBarControl : UserControl
         double wanDownBytes,
         double wanUpBytes,
         double lanDownBytes,
-        double lanUpBytes)
+        double lanUpBytes,
+        bool maskLiveSpeeds = false)
     {
         double totalBytes = Math.Max(0, windowDownBytes) + Math.Max(0, windowUpBytes);
 
         WindowDownText.Text = ByteFormatter.FormatBytes((ulong)Math.Max(0, windowDownBytes));
-        LiveDownText.Text = ByteFormatter.FormatSpeed(liveDownBytesPerSec);
+        LiveDownText.Text = maskLiveSpeeds ? "•••" : ByteFormatter.FormatSpeed(liveDownBytesPerSec);
         WindowUpText.Text = ByteFormatter.FormatBytes((ulong)Math.Max(0, windowUpBytes));
-        LiveUpText.Text = ByteFormatter.FormatSpeed(liveUpBytesPerSec);
+        LiveUpText.Text = maskLiveSpeeds ? "•••" : ByteFormatter.FormatSpeed(liveUpBytesPerSec);
         WindowTotalText.Text = ByteFormatter.FormatBytes((ulong)totalBytes);
 
         DrawArcGauge(windowDownBytes, windowUpBytes);

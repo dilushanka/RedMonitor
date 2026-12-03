@@ -16,9 +16,12 @@
       PointerReleased="RootBorder_PointerReleased"
       PointerCaptureLost="RootBorder_PointerCaptureLost">
     <Border.ContextFlyout>
-      <MenuFlyout x:Name="OverlayContextMenu">
+      <MenuFlyout x:Name="OverlayContextMenu" Opening="OverlayContextMenu_Opening">
         <MenuFlyoutItem x:Name="LockMenuItem" Text="Unlock Position (Drag to move)" Click="LockMenuItem_Click" />
         <MenuFlyoutItem Text="Reset to Taskbar Corner" Click="ResetPositionMenuItem_Click" />
+        <MenuFlyoutSeparator />
+        <MenuFlyoutItem x:Name="PreviewSpeedsMenuItem" Text="Preview Speeds (10 s)" Click="PreviewSpeedsMenuItem_Click" />
+        <MenuFlyoutItem x:Name="HideSpeedsMenuItem" Text="Hide Network Speeds" Click="HideSpeedsMenuItem_Click" />
         <MenuFlyoutSeparator />
         <MenuFlyoutItem Text="Open RedMonitor" Click="OpenMenuItem_Click" />
         <MenuFlyoutItem Text="Hide Speed Widget" Click="HideMenuItem_Click" />
