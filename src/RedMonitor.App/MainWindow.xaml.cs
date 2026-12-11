@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window, IDisposable
         App.Session.TaskbarSpeedOverlayChanged += OnTaskbarSpeedOverlayChanged;
         App.Session.SpeedOverlayLockChanged += OnSpeedOverlayLockChanged;
         App.Session.SpeedOverlayResetRequested += OnSpeedOverlayResetRequested;
+        App.Updates.StateChanged += OnUpdateStateChanged;
         RootGrid.RequestedTheme = App.Session.CurrentTheme;
         AppWindow.Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
@@ -40,7 +41,7 @@ public sealed partial class MainWindow : Window, IDisposable
         _trayIcon.CheckUpdatesRequested += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             RestoreFromTray();
-            ContentFrame.Navigate(typeof(AboutPage));
+            NavView.SelectedItem = AboutNavItem;
         });
         _trayIcon.ExitRequested += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
@@ -69,10 +70,15 @@ public sealed partial class MainWindow : Window, IDisposable
         _backgroundPollTimer.Start();
 
         ContentFrame.Navigate(typeof(DashboardPage));
+        UpdateNavBadgeVisibility();
 
         if (App.Session.AutoDownloadUpdates)
         {
             _ = App.Updates.CheckAndAutoDownloadAsync();
+        }
+        else
+        {
+            _ = App.Updates.CheckAsync();
         }
     }
 
@@ -108,6 +114,7 @@ public sealed partial class MainWindow : Window, IDisposable
         App.Session.TaskbarSpeedOverlayChanged -= OnTaskbarSpeedOverlayChanged;
         App.Session.SpeedOverlayLockChanged -= OnSpeedOverlayLockChanged;
         App.Session.SpeedOverlayResetRequested -= OnSpeedOverlayResetRequested;
+        App.Updates.StateChanged -= OnUpdateStateChanged;
         _trayIcon.Dispose();
         _speedOverlay.Close();
     }
@@ -150,6 +157,18 @@ public sealed partial class MainWindow : Window, IDisposable
     private void OnSpeedOverlayResetRequested(object? sender, EventArgs e)
     {
         DispatcherQueue.TryEnqueue(() => _speedOverlay.PositionNearTaskbarRight());
+    }
+
+    private void OnUpdateStateChanged(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(UpdateNavBadgeVisibility);
+    }
+
+    private void UpdateNavBadgeVisibility()
+    {
+        UpdateNavBadge.Visibility = App.Updates.State is AppUpdateState.Available or AppUpdateState.Ready
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void OnTelemetryUpdated(object? sender, EventArgs e)

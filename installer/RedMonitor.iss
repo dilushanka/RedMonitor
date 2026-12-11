@@ -1,5 +1,5 @@
 #define MyAppName "RedMonitor"
-#define MyAppVersion "0.2.2"
+#define MyAppVersion "0.2.3"
 #define MyAppPublisher "RedMonitor Contributors"
 #define MyAppURL "https://github.com/dilushanka/RedMonitor"
 #define MyAppExeName "RedMonitor.App.exe"

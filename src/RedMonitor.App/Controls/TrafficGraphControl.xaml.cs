@@ -17,6 +17,12 @@ public sealed partial class TrafficGraphControl : UserControl
     private static readonly SolidColorBrush UpStroke = new(Color.FromArgb(255, 225, 29, 72));
     private static readonly SolidColorBrush UpFill = new(Color.FromArgb(42, 225, 29, 72));
 
+    private readonly Line[] _gridLines = new Line[3];
+    private readonly Polygon _downArea = new() { Fill = DownFill };
+    private readonly Polygon _upArea = new() { Fill = UpFill };
+    private readonly Polyline _downLine = new() { Stroke = DownStroke, StrokeThickness = 2 };
+    private readonly Polyline _upLine = new() { Stroke = UpStroke, StrokeThickness = 2 };
+    private bool _visualsInitialized;
     private IReadOnlyList<GraphDataPoint> _points = [];
 
     public TrafficGraphControl()
@@ -35,9 +41,28 @@ public sealed partial class TrafficGraphControl : UserControl
         Render();
     }
 
+    private void EnsureVisuals()
+    {
+        if (_visualsInitialized)
+        {
+            return;
+        }
+
+        _visualsInitialized = true;
+        for (int i = 0; i < _gridLines.Length; i++)
+        {
+            _gridLines[i] = new Line { Stroke = GridBrush, StrokeThickness = 1 };
+            ChartCanvas.Children.Add(_gridLines[i]);
+        }
+
+        ChartCanvas.Children.Add(_downArea);
+        ChartCanvas.Children.Add(_upArea);
+        ChartCanvas.Children.Add(_downLine);
+        ChartCanvas.Children.Add(_upLine);
+    }
+
     private void Render()
     {
-        ChartCanvas.Children.Clear();
         double width = ChartCanvas.ActualWidth;
         double height = ChartCanvas.ActualHeight;
 
@@ -46,23 +71,25 @@ public sealed partial class TrafficGraphControl : UserControl
             return;
         }
 
-        // Draw horizontal reference gridlines (25%, 50%, 75%, 100%).
-        for (int i = 1; i <= 3; i++)
+        EnsureVisuals();
+
+        // Update horizontal reference gridlines (25%, 50%, 75%).
+        for (int i = 0; i < _gridLines.Length; i++)
         {
-            double y = height * i / 4.0;
-            ChartCanvas.Children.Add(new Line
-            {
-                X1 = 0,
-                Y1 = y,
-                X2 = width,
-                Y2 = y,
-                Stroke = GridBrush,
-                StrokeThickness = 1
-            });
+            double y = height * (i + 1) / 4.0;
+            Line line = _gridLines[i];
+            line.X1 = 0;
+            line.Y1 = y;
+            line.X2 = width;
+            line.Y2 = y;
         }
 
         if (_points.Count < 2)
         {
+            _downLine.Points.Clear();
+            _downArea.Points.Clear();
+            _upLine.Points.Clear();
+            _upArea.Points.Clear();
             EmptyStateText.Visibility = Visibility.Visible;
             MaxScaleText.Text = "Peak: 0 B/s";
             StartTimeText.Text = string.Empty;
@@ -71,6 +98,8 @@ public sealed partial class TrafficGraphControl : UserControl
         }
 
         EmptyStateText.Visibility = Visibility.Collapsed;
+
+        IReadOnlyList<GraphDataPoint> renderPoints = DownsampleIfNeeded(_points, Math.Max(120, (int)Math.Ceiling(width)));
 
         double maxSpeed = 1024.0;
         foreach (GraphDataPoint pt in _points)
@@ -84,36 +113,65 @@ public sealed partial class TrafficGraphControl : UserControl
         StartTimeText.Text = _points[0].TimestampUtc.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture);
         EndTimeText.Text = _points[^1].TimestampUtc.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture);
 
-        Polyline downLine = new() { Stroke = DownStroke, StrokeThickness = 2 };
-        Polygon downArea = new() { Fill = DownFill };
-        Polyline upLine = new() { Stroke = UpStroke, StrokeThickness = 2 };
-        Polygon upArea = new() { Fill = UpFill };
+        PointCollection downLinePts = new();
+        PointCollection downAreaPts = new() { new Point(0, height) };
+        PointCollection upLinePts = new();
+        PointCollection upAreaPts = new() { new Point(0, height) };
 
-        downArea.Points.Add(new Point(0, height));
-        upArea.Points.Add(new Point(0, height));
-
-        int count = _points.Count;
+        int count = renderPoints.Count;
         for (int i = 0; i < count; i++)
         {
             double x = count == 1 ? width : (i * width) / (count - 1);
-            double downY = height - Math.Clamp(_points[i].DownloadBytesPerSecond / scaleMax, 0, 1) * height;
-            double upY = height - Math.Clamp(_points[i].UploadBytesPerSecond / scaleMax, 0, 1) * height;
+            double downY = height - Math.Clamp(renderPoints[i].DownloadBytesPerSecond / scaleMax, 0, 1) * height;
+            double upY = height - Math.Clamp(renderPoints[i].UploadBytesPerSecond / scaleMax, 0, 1) * height;
 
             Point dp = new(x, downY);
             Point up = new(x, upY);
 
-            downLine.Points.Add(dp);
-            downArea.Points.Add(dp);
-            upLine.Points.Add(up);
-            upArea.Points.Add(up);
+            downLinePts.Add(dp);
+            downAreaPts.Add(dp);
+            upLinePts.Add(up);
+            upAreaPts.Add(up);
         }
 
-        downArea.Points.Add(new Point(width, height));
-        upArea.Points.Add(new Point(width, height));
+        downAreaPts.Add(new Point(width, height));
+        upAreaPts.Add(new Point(width, height));
 
-        ChartCanvas.Children.Add(downArea);
-        ChartCanvas.Children.Add(upArea);
-        ChartCanvas.Children.Add(downLine);
-        ChartCanvas.Children.Add(upLine);
+        _downLine.Points = downLinePts;
+        _downArea.Points = downAreaPts;
+        _upLine.Points = upLinePts;
+        _upArea.Points = upAreaPts;
+    }
+
+    private static IReadOnlyList<GraphDataPoint> DownsampleIfNeeded(IReadOnlyList<GraphDataPoint> points, int maxPoints)
+    {
+        if (points.Count <= maxPoints)
+        {
+            return points;
+        }
+
+        List<GraphDataPoint> sampled = new(maxPoints);
+        double bucketSize = (double)points.Count / maxPoints;
+        for (int i = 0; i < maxPoints; i++)
+        {
+            int start = (int)(i * bucketSize);
+            int end = Math.Min(points.Count, (int)((i + 1) * bucketSize));
+            if (end <= start)
+            {
+                end = start + 1;
+            }
+
+            double maxDown = 0;
+            double maxUp = 0;
+            for (int j = start; j < end; j++)
+            {
+                maxDown = Math.Max(maxDown, points[j].DownloadBytesPerSecond);
+                maxUp = Math.Max(maxUp, points[j].UploadBytesPerSecond);
+            }
+
+            sampled.Add(new GraphDataPoint(points[end - 1].TimestampUtc, maxDown, maxUp));
+        }
+
+        return sampled;
     }
 }

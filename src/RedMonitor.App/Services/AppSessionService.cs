@@ -10,7 +10,7 @@ namespace RedMonitor.App.Services;
 /// Manages IPC polling to <c>RedMonitor.Service</c>, live graph buffering,
 /// selected adapter state, and application theme.
 /// </summary>
-public sealed class AppSessionService
+public sealed class AppSessionService : IDisposable
 {
     private static readonly string OverlaySettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -18,6 +18,7 @@ public sealed class AppSessionService
         "overlay_settings.json");
 
     private readonly NamedPipeIpcClient _ipcClient = new();
+    private readonly SemaphoreSlim _pollGate = new(1, 1);
 
     public LiveGraphBuffer GraphBuffer { get; } = new(maxPoints: 3600);
 
@@ -194,15 +195,21 @@ public sealed class AppSessionService
 
     public async Task PollOnceAsync(CancellationToken cancellationToken = default)
     {
+        if (!await _pollGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
-            IpcResponse<LiveSnapshotDto> liveResp = await _ipcClient
-                .SendAsync<LiveSnapshotDto>(new IpcRequest(IpcCommand.GetLiveSnapshot), TimeSpan.FromSeconds(1), cancellationToken)
-                .ConfigureAwait(false);
+            Task<IpcResponse<LiveSnapshotDto>> liveTask = _ipcClient
+                .SendAsync<LiveSnapshotDto>(new IpcRequest(IpcCommand.GetLiveSnapshot), TimeSpan.FromSeconds(1), cancellationToken);
+            Task<IpcResponse<ServiceStatusDto>> statusTask = _ipcClient
+                .SendAsync<ServiceStatusDto>(new IpcRequest(IpcCommand.GetStatus), TimeSpan.FromSeconds(1), cancellationToken);
 
-            IpcResponse<ServiceStatusDto> statusResp = await _ipcClient
-                .SendAsync<ServiceStatusDto>(new IpcRequest(IpcCommand.GetStatus), TimeSpan.FromSeconds(1), cancellationToken)
-                .ConfigureAwait(false);
+            await Task.WhenAll(liveTask, statusTask).ConfigureAwait(false);
+            IpcResponse<LiveSnapshotDto> liveResp = liveTask.Result;
+            IpcResponse<ServiceStatusDto> statusResp = statusTask.Result;
 
             if (liveResp.Success && liveResp.Data is not null)
             {
@@ -237,6 +244,10 @@ public sealed class AppSessionService
         {
             IsServiceConnected = false;
             ConnectionError = ex.Message;
+        }
+        finally
+        {
+            _pollGate.Release();
         }
 
         TelemetryUpdated?.Invoke(this, EventArgs.Empty);
@@ -380,5 +391,10 @@ public sealed class AppSessionService
         return match is not null
             ? (match.DownloadBytesPerSecond, match.UploadBytesPerSecond)
             : (0, 0);
+    }
+
+    public void Dispose()
+    {
+        _pollGate.Dispose();
     }
 }

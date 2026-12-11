@@ -10,7 +10,7 @@
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Border Width="14" Height="14" CornerRadius="7" Background="{StaticResource RedMonitorAccentBrush}" VerticalAlignment="Center" />
           <TextBlock Text="RedMonitor" FontSize="18" FontWeight="SemiBold" />
-          <TextBlock x:Name="VersionText" Text="v0.1.0" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+          <TextBlock x:Name="VersionText" Text="v0.2.3" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Text="Independent, open-source Windows network monitoring, data usage tracking, and application firewall built with .NET 10, WinUI 3, ETW, IP Helper, SQLite, and WFP." TextWrapping="Wrap" />
         <TextBlock Text="Privacy-first: No cloud account, no remote telemetry, and no packet payload inspection." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />

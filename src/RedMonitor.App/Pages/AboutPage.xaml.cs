@@ -86,8 +86,14 @@ public sealed partial class AboutPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+        bool isBusy = App.Updates.State is AppUpdateState.Checking or AppUpdateState.Downloading;
+        CheckUpdatesButton.IsEnabled = !isBusy;
+
         bool hasCandidate = App.Updates.State == AppUpdateState.Available ||
             (App.Updates.State == AppUpdateState.Failed && !string.IsNullOrWhiteSpace(App.Updates.LatestVersion));
+        DownloadUpdateButton.Content = App.Updates.IsDeltaAvailable
+            ? "Download Delta Update"
+            : "Download Update";
         DownloadUpdateButton.Visibility = hasCandidate
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -99,8 +105,8 @@ public sealed partial class AboutPage : Page
         UpdateInfoBar.Severity = App.Updates.State switch
         {
             AppUpdateState.Failed => InfoBarSeverity.Warning,
-            AppUpdateState.Checking or AppUpdateState.Downloading => InfoBarSeverity.Informational,
-            _ => InfoBarSeverity.Success
+            AppUpdateState.UpToDate or AppUpdateState.Ready => InfoBarSeverity.Success,
+            _ => InfoBarSeverity.Informational
         };
 
         UpdateInfoBar.Title = App.Updates.State switch

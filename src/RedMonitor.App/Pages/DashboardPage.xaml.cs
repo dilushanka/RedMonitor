@@ -25,8 +25,13 @@ public sealed partial class DashboardPage : Page
     private TimeSpan _selectedWindow = TimeSpan.FromMinutes(5);
     private string _viewMode = "graph";
     private bool _updatingAdapters;
+    private bool _isRefreshing;
     private int _pollTick;
     private DateTime _speedPreviewUntil = DateTime.MinValue;
+    private TimeSpan _cachedHistoryWindow;
+    private ulong? _cachedHistoryAdapter;
+    private DateTime _cachedHistoryFetchedUtc = DateTime.MinValue;
+    private WindowLoadResult? _cachedHistoryResult;
 
     public DashboardPage()
     {
@@ -78,74 +83,87 @@ public sealed partial class DashboardPage : Page
 
     private async Task RefreshUiAsync()
     {
-        UpdateSpeedPrivacyControls();
-
-        if (!App.Session.IsServiceConnected || App.Session.LatestSnapshot is null)
+        if (_isRefreshing)
         {
-            StatusDot.Background = OfflineBrush;
-            ServiceStatusText.Text = "Service Offline";
-            ServiceMetricsText.Text = string.Empty;
-            ServiceOfflineBar.IsOpen = true;
-            if (SpeedsMasked)
-            {
-                DownloadSpeedText.Text = MaskedSpeed;
-                UploadSpeedText.Text = MaskedSpeed;
-            }
-
             return;
         }
 
-        LiveSnapshotDto snap = App.Session.LatestSnapshot;
-        ServiceStatusDto? status = App.Session.LatestStatus;
-        StatusDot.Background = OnlineBrush;
-        ServiceOfflineBar.IsOpen = false;
-        ServiceStatusText.Text = snap.IsEtwActive
-            ? "Connected · ETW + IP Helper Active"
-            : "Connected · IP Helper Active (ETW requires elevated service)";
-
-        if (status is not null)
+        _isRefreshing = true;
+        try
         {
-            TimeSpan uptime = status.TimestampUtc - status.StartedAtUtc;
-            ServiceMetricsText.Text = $"· Uptime: {FormatUptime(uptime)} · Lost ETW: {status.EtwLostEvents}";
+            UpdateSpeedPrivacyControls();
+
+            if (!App.Session.IsServiceConnected || App.Session.LatestSnapshot is null)
+            {
+                StatusDot.Background = OfflineBrush;
+                ServiceStatusText.Text = "Service Offline";
+                ServiceMetricsText.Text = string.Empty;
+                ServiceOfflineBar.IsOpen = true;
+                if (SpeedsMasked)
+                {
+                    DownloadSpeedText.Text = MaskedSpeed;
+                    UploadSpeedText.Text = MaskedSpeed;
+                }
+
+                return;
+            }
+
+            LiveSnapshotDto snap = App.Session.LatestSnapshot;
+            ServiceStatusDto? status = App.Session.LatestStatus;
+            StatusDot.Background = OnlineBrush;
+            ServiceOfflineBar.IsOpen = false;
+            ServiceStatusText.Text = snap.IsEtwActive
+                ? "Connected · ETW + IP Helper Active"
+                : "Connected · IP Helper Active (ETW requires elevated service)";
+
+            if (status is not null)
+            {
+                TimeSpan uptime = status.TimestampUtc - status.StartedAtUtc;
+                ServiceMetricsText.Text = $"· Uptime: {FormatUptime(uptime)} · Lost ETW: {status.EtwLostEvents}";
+            }
+
+            UpdateAdapterList(snap.Adapters);
+            UpdateSelectedAdapterDetail(snap.Adapters);
+
+            bool masked = SpeedsMasked;
+            (double downBps, double upBps) = App.Session.GetSelectedSpeeds(snap);
+            DownloadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(downBps);
+            UploadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(upBps);
+
+            ulong todayTotal = snap.UsageTotals.TodayInboundBytes + snap.UsageTotals.TodayOutboundBytes;
+            ulong monthTotal = snap.UsageTotals.MonthInboundBytes + snap.UsageTotals.MonthOutboundBytes;
+
+            TodayUsageText.Text = ByteFormatter.FormatBytes(todayTotal);
+            TodayBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayOutboundBytes)}";
+
+            MonthUsageText.Text = ByteFormatter.FormatBytes(monthTotal);
+            MonthBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthOutboundBytes)}";
+
+            int upNicCount = snap.Adapters.Count(a => a.Adapter.Status == AdapterOperationalStatus.Up && a.Adapter.Kind != AdapterKind.Loopback);
+            ActiveConnectionsText.Text = $"{snap.ActiveConnections.ToString(CultureInfo.CurrentCulture)} conns";
+            ActiveAppsDetailText.Text = $"{snap.ActiveApplications} active apps · {upNicCount} NICs up";
+
+            WindowLoadResult windowData = await LoadWindowPointsAsync(snap);
+            TrafficGraph.SetData(windowData.Points);
+            UpdateGraphAndPeakMetrics(windowData.Points, snap.UsageTotals, masked);
+            TrafficStatsBar.Update(
+                windowData.WindowDownBytes,
+                windowData.WindowUpBytes,
+                downBps,
+                upBps,
+                windowData.WanDownBytes,
+                windowData.WanUpBytes,
+                windowData.LanDownBytes,
+                windowData.LanUpBytes,
+                masked);
+
+            UpdateTopAppsPanel(snap, masked);
+            UpdateAdaptersPanel(snap.Adapters, masked);
         }
-
-        UpdateAdapterList(snap.Adapters);
-        UpdateSelectedAdapterDetail(snap.Adapters);
-
-        bool masked = SpeedsMasked;
-        (double downBps, double upBps) = App.Session.GetSelectedSpeeds(snap);
-        DownloadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(downBps);
-        UploadSpeedText.Text = masked ? MaskedSpeed : ByteFormatter.FormatSpeed(upBps);
-
-        ulong todayTotal = snap.UsageTotals.TodayInboundBytes + snap.UsageTotals.TodayOutboundBytes;
-        ulong monthTotal = snap.UsageTotals.MonthInboundBytes + snap.UsageTotals.MonthOutboundBytes;
-
-        TodayUsageText.Text = ByteFormatter.FormatBytes(todayTotal);
-        TodayBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.TodayOutboundBytes)}";
-
-        MonthUsageText.Text = ByteFormatter.FormatBytes(monthTotal);
-        MonthBreakdownText.Text = $"↓ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthInboundBytes)} · ↑ {ByteFormatter.FormatBytes(snap.UsageTotals.MonthOutboundBytes)}";
-
-        int upNicCount = snap.Adapters.Count(a => a.Adapter.Status == AdapterOperationalStatus.Up && a.Adapter.Kind != AdapterKind.Loopback);
-        ActiveConnectionsText.Text = $"{snap.ActiveConnections.ToString(CultureInfo.CurrentCulture)} conns";
-        ActiveAppsDetailText.Text = $"{snap.ActiveApplications} active apps · {upNicCount} NICs up";
-
-        WindowLoadResult windowData = await LoadWindowPointsAsync(snap);
-        TrafficGraph.SetData(windowData.Points);
-        UpdateGraphAndPeakMetrics(windowData.Points, snap.UsageTotals, masked);
-        TrafficStatsBar.Update(
-            windowData.WindowDownBytes,
-            windowData.WindowUpBytes,
-            downBps,
-            upBps,
-            windowData.WanDownBytes,
-            windowData.WanUpBytes,
-            windowData.LanDownBytes,
-            windowData.LanUpBytes,
-            masked);
-
-        UpdateTopAppsPanel(snap, masked);
-        UpdateAdaptersPanel(snap.Adapters, masked);
+        finally
+        {
+            _isRefreshing = false;
+        }
     }
 
     private bool SpeedsMasked => App.Session.HideNetworkSpeeds && DateTime.UtcNow >= _speedPreviewUntil;
@@ -208,6 +226,14 @@ public sealed partial class DashboardPage : Page
             return new WindowLoadResult(points, downBytes, upBytes, downBytes, upBytes, lanDown, lanUp);
         }
 
+        if (_cachedHistoryResult is not null &&
+            _cachedHistoryWindow == _selectedWindow &&
+            _cachedHistoryAdapter == App.Session.SelectedAdapterLuid &&
+            (DateTime.UtcNow - _cachedHistoryFetchedUtc) < TimeSpan.FromSeconds(15))
+        {
+            return _cachedHistoryResult;
+        }
+
         IReadOnlyList<AdapterTrafficBucket> buckets = await App.Session.QueryHistoryAsync(_selectedWindow, App.Session.SelectedAdapterLuid);
         HashSet<ulong> lanLuids = snap.Adapters
             .Where(a => a.Adapter.IsVirtual || a.Adapter.Kind == AdapterKind.Loopback)
@@ -247,7 +273,12 @@ public sealed partial class DashboardPage : Page
                 g.Sum(x => (double)x.OutboundBytes) / 60.0))
             .ToList();
 
-        return new WindowLoadResult(aggregated, totalDown, totalUp, wanDown, wanUp, lanBucketDown, lanBucketUp);
+        WindowLoadResult result = new(aggregated, totalDown, totalUp, wanDown, wanUp, lanBucketDown, lanBucketUp);
+        _cachedHistoryWindow = _selectedWindow;
+        _cachedHistoryAdapter = App.Session.SelectedAdapterLuid;
+        _cachedHistoryFetchedUtc = DateTime.UtcNow;
+        _cachedHistoryResult = result;
+        return result;
     }
 
     private void UpdateGraphAndPeakMetrics(IReadOnlyList<GraphDataPoint> points, UsageTotals totals, bool maskSpeeds)

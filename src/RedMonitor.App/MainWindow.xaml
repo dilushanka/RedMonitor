@@ -42,7 +42,11 @@
 
       <NavigationView.FooterMenuItems>
         <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
-        <NavigationViewItem Content="About RedMonitor" Tag="about" Icon="Help" />
+        <NavigationViewItem x:Name="AboutNavItem" Content="About RedMonitor" Tag="about" Icon="Help">
+          <NavigationViewItem.InfoBadge>
+            <InfoBadge x:Name="UpdateNavBadge" Visibility="Collapsed" />
+          </NavigationViewItem.InfoBadge>
+        </NavigationViewItem>
       </NavigationView.FooterMenuItems>
 
       <Frame x:Name="ContentFrame" Padding="24,16,24,24" />
